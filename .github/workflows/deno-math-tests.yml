@@ -10,6 +10,7 @@ on:
       - "supabase/functions/combine-signal-v17-draft/**"
       - "supabase/functions/tests/math-engine-test.ts"
       - "supabase/functions/tests/math-preview-test.ts"
+      - "supabase/functions/tests/math-preview-adapter-test.ts"
 
 permissions:
   contents: read
@@ -35,5 +36,5 @@ jobs:
       - name: Show Deno version
         run: deno --version
 
-      - name: Run mathematics engine tests
-        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts
+      - name: Run mathematics engine and adapter tests
+        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts
