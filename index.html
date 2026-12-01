@@ -209,11 +209,15 @@ async function runEmaPreview(){
  if(typeof window.EgoEmaPullback?.analyze!=='function'){status.textContent='EMA engine file did not load. Refresh and try again.';return}
  btn.disabled=true;status.textContent='Loading Binance closed candles and checking six conditions…';out.innerHTML='';
  try{
-  const r=await window.EgoEmaPullback.analyze(symbol,interval),s=r.setup;
+  const r=await window.EgoEmaPullback.analyze(symbol,interval),s=r.setup,d=r.diagnostics||{};
   status.textContent=r.engine+' v'+r.version+' · '+r.symbol+' · '+r.interval+' · '+r.decision;
-  const rows=['crossover','slope','separation','pullback','rejection','breakout'].map(k=>'<div class="li"><span>'+k+'</span><b>'+(s?.checks?.[k]?'PASS':(s?.checks?.[k]===false?'NOT MET':'—'))+'</b></div>').join('');
+  const keys=['crossover','slope','separation','pullback','rejection','breakout'];
+  const sides=[['LONG',d.long],['SHORT',d.short]];
+  const mark=v=>v===true?'<span style="color:#0B7A47">PASS</span>':v===false?'<span style="color:#B4232A">FAIL</span>':'<span style="color:var(--mute)">NOT CHECKED</span>';
+  const diagnosticRows=keys.map(k=>'<div class="li"><span>'+k+'</span><b style="display:flex;gap:18px"><span>LONG '+mark(d.long?.checks?.[k])+'</span><span>SHORT '+mark(d.short?.checks?.[k])+'</span></b></div>').join('');
+  const reasonRows=sides.map(([side,x])=>'<div class="li" style="align-items:flex-start"><span><b>'+side+' reason</b><small>'+esc(x?.reason||'No diagnostic returned')+'</small></span><b>'+((x?.valid)?'VALID':'WAIT')+'</b></div>').join('');
   const levels=s&&s.valid?'<div class="stats"><div class="stat"><b>'+fp(s.entry)+'</b><span>Entry</span></div><div class="stat"><b>'+fp(s.stopLoss)+'</b><span>Stop loss</span></div><div class="stat"><b>'+fp(s.takeProfit)+'</b><span>Take profit (2R)</span></div></div>':'';
-  out.innerHTML='<div class="li"><b>Decision</b>'+pill(r.decision)+'</div>'+levels+rows+'<p class="warn">'+esc(s?.reason||'No valid setup. WAIT.')+'</p><p class="warn">Last closed candle: '+esc(r.diagnostics.lastClosedCandle)+' · '+r.diagnostics.candles+' candles checked. Read-only preview; no trade or signal was created.</p>';
+  out.innerHTML='<div class="li"><b>Decision</b>'+pill(r.decision)+'</div>'+levels+'<h3 style="margin:16px 0 6px">Condition diagnostics · PASS / FAIL</h3><p class="warn">Each side is evaluated independently. NOT CHECKED means the engine stopped after an earlier required condition failed.</p>'+diagnosticRows+'<h3 style="margin:16px 0 6px">Why each side was rejected</h3>'+reasonRows+'<p class="warn">'+esc(s?.reason||'No valid setup. WAIT.')+'</p><p class="warn">Last closed candle: '+esc(d.lastClosedCandle||'Unavailable')+' · '+Number(d.candles||0)+' candles checked. Read-only preview; no trade or signal was created.</p>';
  }catch(e){status.textContent='Analysis failed: '+String(e.message||e)}
  finally{btn.disabled=false}
 }
