@@ -68,13 +68,13 @@ export function evaluateMathematics(input: MathInput): MathResult {
   if(input.rsi14>=70) tags.push("overbought");
   if(input.rsi14<=30) tags.push("oversold");
   if((input.macdHist>0&&input.rsi14<50)||(input.macdHist<0&&input.rsi14>50)) tags.push("momentum_conflict");
-  if(!finite(vr) || vr < 0.8) tags.push("weak_volume_confirmation");
   if(up !== null && up < 0.75) tags.push("resistance_too_close");
   if(down !== null && down < 0.75) tags.push("support_too_close");
   if(htf.length >= 3 && hl > hs && hs > 0) tags.push("higher_timeframe_conflict");
   if(htf.length >= 3 && hs > hl && hl > 0) tags.push("higher_timeframe_conflict");
   // 4 Volume activity proxy (10): directional candle confirmation, not order-book liquidity.
   const vr=input.volumeRatio, candleBull=!!last&&finite(last.open)&&last.close>last.open, candleBear=!!last&&finite(last.open)&&last.close<last.open;
+  if(!finite(vr) || vr < 0.8) tags.push("weak_volume_confirmation");
   L.volume=finite(vr)&&vr>=.8&&candleBull?(vr>=1.5?10:vr>=1.15?7:4):0;
   S.volume=finite(vr)&&vr>=.8&&candleBear?(vr>=1.5?10:vr>=1.15?7:4):0;
   if(!finite(vr)) reasons.push("Volume ratio unavailable; no volume points awarded.");
