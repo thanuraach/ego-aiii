@@ -33,7 +33,7 @@ function ind(tf: string): IndicatorSnapshot {
     calculated_at: new Date(NOW - 5_000).toISOString(),
     data: {
       price: 101, atr14: 1, rsi14: 58,
-      ema: { e20: 103, e50: 101, e200: 98 },
+      ema: { e20: 103, e50: 100, e200: 98 },
       macd: { hist: 0.8 },
       adx14: { adx: 28, plus_di: 30, minus_di: 12 },
       support_50: 96, resistance_50: 106,
