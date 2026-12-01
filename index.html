@@ -98,7 +98,7 @@ header{position:fixed;left:210px;right:0;top:0}main{padding-top:104px}}
 <nav id="nav"></nav>
 <script>
 const T={
-en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO MODE: sample data only. These are not live signals or real paper trades.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
+en:{home:'Home',markets:'Markets',news:'Macro News',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO MODE: sample data only. These are not live signals or real paper trades.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
 };
 const IC={markets:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',trade:'<path d="M3 17l5-5 4 4 8-9M15 7h5v5"/>',chat:'<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.500A8 8 0 1 1 21 12z"/>',tools:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 let BINANCE_OFFSET_MS=0,BINANCE_TIME_SYNCED=false,BINANCE_SYNC_TIMER=null;
@@ -120,7 +120,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
 if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
-const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,chat:ls('chat',[]),typing:false,msg:''};
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((binanceNowMs()-new Date(i).getTime())/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -197,10 +197,39 @@ function vTools(){
 function vSet(){
  const c=S.cfg;
  return '<div class="card"><h2>'+t('settings')+'</h2><label>'+t('url')+'</label><input type="url" id="cu" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||'')+'"><label>'+t('anon')+'</label><input type="password" id="ca" value="'+esc(c.anon||'')+'"><label>'+t('pin')+'</label><input type="password" id="cp" value="'+esc(c.pin||'')+'"><label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="cc" '+(c.chatOn?'checked':'')+' style="width:22px;height:22px"> '+t('chatOn')+'</label><div class="row"><button class="btn" onclick="saveCfg()">'+t('save')+'</button><button class="btn o" onclick="saveCfg(true)">'+t('test')+'</button></div><p class="warn" id="cs"></p></div>'}
+
+function vNews(){
+ const n=S.news, sources=n&&n.sources||[], entries=n&&n.entries||[];
+ let h='<div class="card"><h2>Macro & Crypto Fundamental Intelligence</h2><p class="warn">AI-free · Official RSS feeds · Rule-based classification · Read-only · No trading signal generated from headlines.</p><div class="row"><button class="btn" onclick="loadNews()" '+(S.newsLoading?'disabled':'')+'>'+(S.newsLoading?'Refreshing…':'Refresh official news')+'</button><span class="chip">'+(S.newsFetchedAt?'Updated '+dt(S.newsFetchedAt):'Not fetched yet')+'</span></div>';
+ if(S.newsLoading&&!n)h+='<div class="sk"></div><div class="sk"></div>';
+ if(S.newsErr)h+='<div class="err">'+esc(S.newsErr)+'</div>';
+ if(n){
+  h+='<div class="stats">'+[['Feeds OK',sources.filter(x=>x.ok).length+'/'+sources.length],['News items',entries.length],['AI calls','0']].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>';
+  h+='<h3>Official sources</h3>'+sources.map(x=>'<div class="li"><div><b>'+esc(x.source)+'</b><small>'+esc(x.url)+'</small>'+(x.error?'<small>'+esc(x.error)+'</small>':'')+'</div><span class="st '+(x.ok?'live':'needs')+'">'+(x.ok?'OK':'Unavailable')+'</span></div>').join('');
+  h+='<h3>Latest releases and headlines</h3>';
+  h+=entries.length?entries.map(x=>'<div class="li" style="align-items:flex-start"><div><b>'+esc(x.title)+'</b><small>'+esc(x.source)+' · '+(x.published_at?dt(x.published_at):'Date unavailable')+'</small><small>Topics: '+esc((x.topics||[]).join(', '))+'</small><small>'+esc(x.context)+'</small><small>Forecast / Actual / Previous: not provided by this feed</small><small><a href="'+esc(x.url)+'" target="_blank" rel="noopener">Open official release</a></small></div><span class="pill WAIT">MONITOR</span></div>').join(''):'<p class="warn">No items returned. Check source availability.</p>';
+  h+='<h3>Data limitations</h3><ul>'+(n.limitations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ }
+ h+='</div><p class="warn">This page does not place trades, alter Paper Trading, or consume Gemini/Claude/OpenAI quota. CPI values and consensus are not guessed. Always open the source release to verify details.</p>';
+ return h;
+}
+async function loadNews(){
+ const c=S.cfg;
+ if(!(c.url&&c.anon&&c.pin)){S.newsErr='Enter Supabase URL, public API key and Dashboard PIN in Settings.';render();return}
+ S.newsLoading=true;S.newsErr=null;render();
+ try{
+  const r=await fetch(base()+'/functions/v1/news-fundamental-v1-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({})});
+  const j=await r.json();
+  if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
+  S.news=j;S.newsFetchedAt=j.fetched_at;
+ }catch(e){S.newsErr=String(e.message||e)}
+ finally{S.newsLoading=false;render()}
+}
+
 function render(){
  $('#tag').textContent=t('tag');document.documentElement.lang=S.lang;
- $('#nav').innerHTML=['home','markets','trade','chat','tools','settings'].map(k=>'<button class="'+(S.tab===k?'a':'')+'" onclick="go(\''+k+'\')">'+ico(k)+'<span>'+t(k)+'</span></button>').join('');
- const V={home:vHome,markets:vMarkets,trade:vTrade,chat:vChat,tools:vTools,settings:vSet};
+ $('#nav').innerHTML=['home','markets','news','trade','chat','tools','settings'].map(k=>'<button class="'+(S.tab===k?'a':'')+'" onclick="go(\''+k+'\')">'+ico(k)+'<span>'+t(k)+'</span></button>').join('');
+ const V={home:vHome,markets:vMarkets,news:vNews,trade:vTrade,chat:vChat,tools:vTools,settings:vSet};
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
 function go(k){S.tab=k;render();window.scrollTo(0,0)}
