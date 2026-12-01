@@ -125,7 +125,7 @@ Deno.test("MA-07 losing trades are counted but SL is not fabricated into a reaso
   const result = buildMathInputFromSnapshots(source());
   assert(result.ok);
   assertEquals(result.input.last100Losses.length, 1);
-  assertEquals(result.input.last100Losses[0].reason_tags, undefined);
+  assertEquals(result.input.last100Losses[0].reason_tags, []);
   assertEquals(result.diagnostics.lossReasonTagsAvailable, false);
 });
 
