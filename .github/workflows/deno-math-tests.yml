@@ -12,6 +12,7 @@ on:
       - "supabase/functions/tests/math-preview-test.ts"
       - "supabase/functions/tests/math-preview-adapter-test.ts"
       - "supabase/functions/tests/math-preview-handler-test.ts"
+      - "supabase/functions/tests/math-preview-route-test.ts"
 
 permissions:
   contents: read
@@ -38,4 +39,4 @@ jobs:
         run: deno --version
 
       - name: Run mathematics engine, adapter and handler tests
-        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts
+        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts
