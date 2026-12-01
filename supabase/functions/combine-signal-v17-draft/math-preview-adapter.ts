@@ -48,7 +48,7 @@ export type MathAdapterResult =
         validatedTimeframes: string[];
         missingHigherTimeframes: string[];
         lossSamples: number;
-        lossReasonTagsAvailable: false;
+        lossReasonTagsAvailable: boolean;
         candleOrder: "newest_to_oldest";
         volumeRatio: number | null;
       };
@@ -218,7 +218,7 @@ export function buildMathInputFromSnapshots(source: MathAdapterInput): MathAdapt
     })
     .sort((a, b) => isoMs(b.closed_at) - isoMs(a.closed_at))
     .slice(0, 100)
-    .map((trade) => ({ direction: trade.direction as "LONG" | "SHORT" }));
+    .map((trade) => ({ direction: trade.direction as "LONG" | "SHORT", reason_tags: Array.isArray(trade.risk_tags) ? trade.risk_tags.filter((tag): tag is string => typeof tag === "string") : [] }));
 
   const input: MathInput = {
     symbol: source.symbol,
@@ -241,7 +241,7 @@ export function buildMathInputFromSnapshots(source: MathAdapterInput): MathAdapt
       validatedTimeframes,
       missingHigherTimeframes,
       lossSamples: last100Losses.length,
-      lossReasonTagsAvailable: false,
+      lossReasonTagsAvailable: last100Losses.some((loss) => (loss.reason_tags?.length ?? 0) > 0),
       candleOrder: "newest_to_oldest",
       volumeRatio,
     },
