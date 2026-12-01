@@ -1,5 +1,4 @@
-import { createMathPreviewHandler } from "./math-preview-handler.ts";
-import { createSupabaseMathPreviewRepository } from "./math-preview-supabase-repository.ts";
+import { handleMathPreviewOptIn } from "./math-preview-route.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const json = (o: unknown, s = 200) =>
@@ -149,16 +148,8 @@ Deno.serve(async (req) => {
     // Opt-in Mathematics-only preview. This branch executes before the v16
     // indicator/AI-analysis flow and returns before any signal INSERT.
     // The existing v16 default path below is otherwise kept unchanged.
-    if (body.math_preview === true) {
-      const mathRepository = createSupabaseMathPreviewRepository(supabase);
-      const mathHandler = createMathPreviewHandler(mathRepository);
-      const mathRequest = new Request(req.url, {
-        method: "POST",
-        headers: req.headers,
-        body: JSON.stringify(body),
-      });
-      return await mathHandler(mathRequest);
-    }
+    const mathPreviewResponse = await handleMathPreviewOptIn(req, body, supabase);
+    if (mathPreviewResponse) return mathPreviewResponse;
 
     const wanted = [...new Set([...ALL_TIMEFRAMES, interval])];
     const { data: rows, error: indError } = await supabase.from("indicators")
