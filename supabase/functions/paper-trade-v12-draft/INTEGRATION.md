@@ -4,10 +4,10 @@ Status: isolated GitHub draft only. No Supabase SQL, Edge Function deployment, C
 
 ## Implemented in the draft
 
-- Every request requires POST and the private `x-ego-internal-secret` header. The expected value is read only from Edge Function secret `EGO_INTERNAL_CRON_SECRET`.
+- `paper-trade-v12-draft` and `auto-cycle-v12-draft` both require POST and the private `x-ego-internal-secret` header. The expected value is read only from Edge Function secret `EGO_INTERNAL_CRON_SECRET`. `auto-cycle-v12-draft` forwards the secret only to its internal `paper-trade` call.
 - Missing or incorrect secrets fail closed. Keep `verify_jwt=true` as a separate protection layer.
 - If `account_id` is omitted, the existing cron body `{"action":"update"}` continues to target account 1.
-- Account 1 = LEGACY, account 2 = AI, account 3 = MATHEMATICAL. The mapping is allow-listed.
+- Account 1 = LEGACY, account 2 = AI, account 3 = MATHEMATICAL. The mapping is allow-listed. New-account opening is fail-closed unless its own `automation_enabled` setting is explicitly true.
 - All trade reads, daily P&L, open-position limits, used-signal checks, report queries and closes are scoped to the requested account.
 - AI reads `signals.combined_decision`; Mathematics reads only `math_signals.direction`. The Mathematics account must not consume AI-combined signals or a rule-only fallback.
 - Closing calls `close_paper_trade_atomic`: a conditional OPEN-to-CLOSED update and account equity increment execute inside one database transaction. A second close returns false and cannot apply P&L twice.
@@ -24,9 +24,9 @@ The Mathematics Engine preview is currently read-only and does not yet populate 
 
 1. Generate a high-entropy random secret privately (at least 32 characters).
 2. Store it as the Edge Function secret `EGO_INTERNAL_CRON_SECRET` and in Supabase Vault under a separate name such as `ego_paper_trade_secret`.
-3. Update only `ego_paper_update` to send `x-ego-internal-secret` using the Vault value at execution time. Never paste the secret into SQL literals, GitHub, browser storage, logs or chat.
-4. Test the guarded draft endpoint and confirm the scheduled request can authenticate before switching the active function.
-5. Deploy the guarded function only after steps 1–4; retain `verify_jwt=true`.
+3. Update both existing cron callers: `ego_cycle` must send `x-ego-internal-secret` to `auto-cycle-v12-draft`, and `ego_paper_update` must send it to `paper-trade-v12-draft`, using the Vault value at execution time. Never paste the secret into SQL literals, GitHub, browser storage, logs or chat.
+4. Test both guarded draft endpoints and the internal `auto-cycle` → `paper-trade` call; confirm the scheduled request can authenticate before switching either active function.
+5. Deploy `paper-trade-v12-draft` and `auto-cycle-v12-draft` only after steps 1–4; retain `verify_jwt=true` on both.
 6. Verify the five-minute cron continues succeeding. Keep the existing cron active throughout the transition and prepare a tested rollback.
 7. Only enable AI/Math account schedules after the dashboard-data endpoint is account-scoped and each strategy's signal producer has passed tests.
 
@@ -34,7 +34,7 @@ Do not deploy the guard before the cron and Edge Function secrets are configured
 
 ## Legacy compatibility and outstanding checks
 
-- The current live cron posts `{"action":"update"}`; omitted account_id maps to account 1.
+- The current live `ego_paper_update` cron posts `{"action":"update"}`; omitted account_id maps to account 1. The current `ego_cycle` cron calls `auto-cycle`, which in turn calls `paper-trade` with action `open`; both paths must be migrated together because the guarded worker rejects requests without the private header.
 - Existing account 1 and its 48 closed trades must remain unchanged.
 - The live v11 worker is not account-aware. Do not create new-account trades until v12 and the account-aware dashboard-data function are deployed as a coordinated, separately approved rollout.
 - The existing dashboard-data v10 reads the legacy table globally. It must be updated before new account trades exist, or it could mix accounts.
