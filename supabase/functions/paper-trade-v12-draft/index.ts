@@ -149,18 +149,26 @@ async function report(db: any, accountId: number, config: ReturnType<typeof pape
 }
 
 Deno.serve(async (request) => {
-  const denied = authorizePaperTradeRequest(request, Deno.env.get("EGO_INTERNAL_CRON_SECRET"));
-  if (denied) return denied;
+  if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
   try {
+    const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !key) return json({ ok: false, error: "Supabase server credentials missing" }, 503);
+    const db = createClient(url, key);
+
+    // The scheduler secret lives only in Vault. The RPC is executable only by service_role.
+    const { data: internalSecret, error: secretError } = await db.rpc("get_ego_paper_trade_secret");
+    if (secretError || typeof internalSecret !== "string" || internalSecret.length < 32) {
+      return json({ ok: false, error: "Internal scheduler authentication is not configured" }, 503);
+    }
+    const denied = authorizePaperTradeRequest(request, internalSecret);
+    if (denied) return denied;
+
     let body: any = {};
     try { body = await request.json(); } catch { body = {}; }
     const action = String(body.action ?? "report");
     const accountId = normalizePaperAccountId(body.account_id ?? 1);
     const config = paperAccountConfig(accountId);
     const maxNew = Math.min(Math.max(Number(body.max ?? 3), 1), 5);
-    const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !key) throw new Error("Supabase server credentials missing");
-    const db = createClient(url, key);
     if (action === "open") return json({ ok: true, action, ...(await openTrades(db, accountId, config, maxNew)) });
     if (action === "update") return json({ ok: true, action, account_id: accountId, trades: await updateTrades(db, accountId) });
     if (action === "report") return json({ ok: true, action, ...(await report(db, accountId, config)) });
