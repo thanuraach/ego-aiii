@@ -16,3 +16,12 @@ Deno.test("neutral volatility and loss learning do not inflate both sides",()=>{
 Deno.test("newest-to-oldest candle input is normalized before price-action scoring",()=>{const base=input();const reversed=evaluateMathematics(input({recentCandles:[...base.recentCandles].reverse(),candleOrder:"newest_to_oldest"}));const normal=evaluateMathematics(base);assertEquals(reversed.components.fibonacciPriceAction.long,normal.components.fibonacciPriceAction.long);assertEquals(reversed.components.fibonacciPriceAction.short,normal.components.fibonacciPriceAction.short);});
 Deno.test("missing or invalid evidence is listed and forces WAIT",()=>{const r=evaluateMathematics(input({volumeRatio:null,resistance:null}));assertEquals(r.decision,"WAIT");assert(r.dataQuality.missing.includes("volumeRatio"));assert(r.dataQuality.missing.includes("resistance_above_price"));});
 Deno.test("unknown candle order is reported and forces WAIT",()=>{const r=evaluateMathematics(input({candleOrder:"unknown" as MathInput["candleOrder"]}));assertEquals(r.decision,"WAIT");assert(r.dataQuality.missing.includes("candleOrder"));});
+
+Deno.test("untagged historical losses never grant positive loss-learning points",()=>{
+  const losses=Array.from({length:30},()=>({direction:"LONG" as const}));
+  const r=evaluateMathematics(input({rsi14:75,last100Losses:losses}));
+  assertEquals(r.dataQuality.lossSamples,30);
+  assertEquals(r.dataQuality.lossLearningApplied,false);
+  assertEquals(r.components.lossLearning.long,0);
+  assertEquals(r.components.lossLearning.short,0);
+});
