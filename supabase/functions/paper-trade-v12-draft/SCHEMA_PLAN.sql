@@ -5,19 +5,12 @@
 
 begin;
 
-do $$
+do $
 begin
   if exists (select 1 from public.paper_accounts where id in (2, 3)) then
     raise exception 'Account id 2 or 3 already exists; stop and reconcile before migration';
   end if;
-  if exists (
-    select 1 from public.paper_trades
-    where status = 'OPEN'
-    group by account_id, symbol having count(*) > 1
-  ) then
-    raise exception 'Duplicate open symbols exist; resolve before creating the safety index';
-  end if;
-end $$;
+end $;
 
 alter table public.paper_accounts
   add column if not exists account_type text not null default 'LEGACY'
@@ -26,6 +19,17 @@ alter table public.paper_accounts
 alter table public.paper_trades
   add column if not exists account_id integer not null default 1
   references public.paper_accounts(id);
+
+do $
+begin
+  if exists (
+    select 1 from public.paper_trades
+    where status = 'OPEN'
+    group by account_id, symbol having count(*) > 1
+  ) then
+    raise exception 'Duplicate open symbols exist; resolve before creating the safety index';
+  end if;
+end $;
 
 -- Preserve legacy uniqueness while permitting the same signal in AI and Math accounts.
 alter table public.paper_trades drop constraint if exists paper_trades_signal_id_key;
