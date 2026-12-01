@@ -384,6 +384,11 @@ function vRes(r){
  const k=(x,y)=>'<div><span>'+x+'</span><b>'+y+'</b></div>';
  const reasons=Array.isArray(m.reasons)?m.reasons:(Array.isArray(r.reasons)?r.reasons:[]);
  const votes=Array.isArray(adapter.higherTimeframeVotes)?adapter.higherTimeframeVotes:[];
+ const directionalVotes=votes.filter(v=>v.validated&&(v.direction==='LONG'||v.direction==='SHORT')).length;
+ const waitVotes=votes.filter(v=>v.validated&&v.direction==='WAIT').length;
+ const validatedTimeframes=adapter.validatedTimeframes||[];
+ const missingHigher=adapter.missingHigherTimeframes||[];
+ const candleDataReady=validatedTimeframes.includes(r.interval||'')&&missingHigher.length===0;
  const missing=[...(quality.missing||r.missing||[])];
  const componentRows=Object.entries(components).map(([name,v])=>'<div class="li"><span>'+esc(name)+'<small>'+esc(v.note||'')+'</small></span><b>L '+Number(v.long||0).toFixed(1)+' / S '+Number(v.short||0).toFixed(1)+' / '+Number(v.max||0)+'</b></div>').join('');
  const voteRows=votes.map(v=>'<div class="li"><span>'+esc(v.timeframe)+'</span><b>'+esc(v.validated?v.direction:'NOT VALIDATED')+'</b></div>').join('');
@@ -396,9 +401,9 @@ function vRes(r){
  }else{
   h+='<div class="demo" style="background:#EEF2F9;color:#33415C">No approved trade setup. WAIT is retained whenever validated evidence, data quality, score separation, or risk/reward requirements are not met.</div>';
  }
- h+='<h2 style="margin-top:16px">Mathematics scores</h2><div class="kv">'+k('LONG score',Number(scores.long||0).toFixed(1)+'/100')+k('SHORT score',Number(scores.short||0).toFixed(1)+'/100')+k('Data quality',quality.ready===true?'READY':'NOT READY')+k('Loss samples',String(quality.lossSamples??adapter.lossSamples??0))+'</div>';
+ h+='<h2 style="margin-top:16px">Mathematics scores</h2><div class="kv">'+k('LONG score',Number(scores.long||0).toFixed(1)+'/100')+k('SHORT score',Number(scores.short||0).toFixed(1)+'/100')+k('Candle snapshots',candleDataReady?'READY':'INCOMPLETE')+k('Decision evidence',quality.ready===true?'READY':'NOT READY')+k('Loss samples',String(quality.lossSamples??adapter.lossSamples??0))+'</div>';
  h+='<h2 style="margin-top:16px">8 Mathematics engines</h2>'+(componentRows||'<p class="warn">Engine component scores were not returned for this data snapshot.</p>');
- h+='<h2 style="margin-top:16px">Timeframe validation</h2><div class="li"><span>Validated</span><b>'+esc((adapter.validatedTimeframes||[]).join(', ')||'Not reported')+'</b></div><div class="li"><span>Missing higher timeframes</span><b>'+esc((adapter.missingHigherTimeframes||[]).join(', ')||'None reported')+'</b></div>'+(voteRows||'')+(missing.length?'<p class="warn">Missing evidence: '+missing.map(esc).join(', ')+'</p>':'');
+ h+='<h2 style="margin-top:16px">Timeframe data & directional confirmation</h2><div class="li"><span>Validated candle / indicator snapshots</span><b>'+esc(validatedTimeframes.join(', ')||'Not reported')+'</b></div><div class="li"><span>Missing higher-timeframe snapshots</span><b>'+esc(missingHigher.join(', ')||'None')+'</b></div><div class="li"><span>Directional higher-timeframe votes</span><b>'+directionalVotes+' / 3 required</b></div><div class="li"><span>WAIT higher-timeframe votes</span><b>'+waitVotes+'</b></div>'+(voteRows||'')+(missing.length?'<p class="warn">Decision evidence still missing: '+missing.map(x=>x==='higherTimeframeDirections>=3'?'At least 3 higher timeframes must give LONG or SHORT (WAIT votes do not count).':x).map(esc).join(', ')+'</p>':'')+'<p class="warn">Validated snapshots and directional confirmation are different checks: a timeframe can have fresh, valid data and still vote WAIT.</p>';
  if(refreshRows)h+='<h2 style="margin-top:16px">Candle / indicator refresh</h2>'+refreshRows;
  if(reasons.length)h+='<h2 style="margin-top:16px">Why this decision?</h2><ul>'+reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  if(r.reason)h+='<p class="warn">'+esc(r.reason)+'</p>';
