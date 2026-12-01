@@ -46,7 +46,7 @@ export function createSupabaseMathPreviewRepository(
       // Global latest closed losses are sampled; no causal tags are inferred.
       const { data, error } = await supabase
         .from("paper_trades")
-        .select("direction,pnl,exit_reason,closed_at")
+        .select("direction,pnl,risk_tags,exit_reason,closed_at")
         .not("closed_at", "is", null)
         .lt("pnl", 0)
         .order("closed_at", { ascending: false })
