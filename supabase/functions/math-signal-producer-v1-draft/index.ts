@@ -6,6 +6,7 @@ import { buildMathSignalRow } from "./signal-row.ts";
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+const PRIMARY_TIMEFRAMES = new Set(["5m", "15m", "1h", "4h", "8h", "1d"]);
 const MINUTES: Record<string, number> = {
   "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "8h": 480, "1d": 1440, "1w": 10080,
 };
@@ -18,7 +19,7 @@ Deno.serve(async (request) => {
     try { body = await request.json(); } catch { body = {}; }
     const symbol = String(body.symbol ?? "").toUpperCase();
     const timeframe = String(body.timeframe ?? body.interval ?? "15m");
-    if (!/^[A-Z0-9]{3,24}$/.test(symbol) || !MINUTES[timeframe]) {
+    if (!/^[A-Z0-9]{3,24}$/.test(symbol) || !PRIMARY_TIMEFRAMES.has(timeframe)) {
       return json({ ok: false, error: "A valid Binance symbol and supported timeframe are required" }, 400);
     }
     const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -47,6 +48,19 @@ Deno.serve(async (request) => {
         ok: true, created: false, decision: "WAIT", symbol, timeframe,
         reason: preview.reason ?? "Primary data not ready",
         diagnostics: preview.diagnostics ?? null,
+        signals_created: 0, paper_trades_created: 0, real_orders_placed: 0,
+      });
+    }
+
+    const mathDecision = preview.mathematics.decision;
+    if ((mathDecision !== "LONG" && mathDecision !== "SHORT") ||
+        preview.mathematics.dataQuality?.ready !== true ||
+        !preview.mathematics.levels) {
+      return json({
+        ok: true, created: false, decision: "WAIT", symbol, timeframe,
+        reason: "Mathematics engine did not produce a fully validated directional signal",
+        scores: preview.mathematics.scores ?? null,
+        data_quality: preview.mathematics.dataQuality ?? null,
         signals_created: 0, paper_trades_created: 0, real_orders_placed: 0,
       });
     }
