@@ -112,7 +112,7 @@ Deno.serve(async (request) => {
       .lte("close_time", new Date().toISOString()).order("open_time", { ascending: false }).limit(1).maybeSingle();
     if (candleError) throw new Error(candleError.message);
     const closePrice = Number(latestCandle?.close), indicatorPrice = Number(primary.data?.price);
-    if (!latestCandle || latestCandle.open_time !== primary.candle_time ||
+    if (!latestCandle || Date.parse(latestCandle.open_time) !== Date.parse(primary.candle_time) ||
         !Number.isFinite(closePrice) || closePrice <= 0 ||
         !Number.isFinite(indicatorPrice) ||
         Math.abs(indicatorPrice - closePrice) / closePrice * 100 > 0.0001) {
