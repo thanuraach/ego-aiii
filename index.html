@@ -205,9 +205,9 @@ function vNews(){
  if(S.newsErr)h+='<div class="err">'+esc(S.newsErr)+'</div>';
  if(n){
   h+='<div class="stats">'+[['Feeds OK',sources.filter(x=>x.ok).length+'/'+sources.length],['News items',entries.length],['AI calls','0'],['Duplicates removed',n.news_diagnostics?.duplicates_removed??'–']].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>';
-  const impact=n.news_impact_learning||null;
-  if(impact){
-   h+='<h3>News Impact Learning</h3><p class="warn">AI-free historical observation summary. This section compares measured BTC/ETH price movements after official news publication. It does not train the Mathematics Engine or create trading signals.</p>';
+  const impact=n.news_impact_learning||{status:'FIELD_MISSING',events_available:0,observations:0,minimum_samples_per_group:3,summaries:[],note:'The latest API response did not include news_impact_learning. Refresh official news; if this warning remains, check the Draft Edge Function response.'};
+  {
+   h+='<h3>News Impact Learning</h3><p class="warn">AI-free observed BTC/ETH post-publication price summary. Descriptive only; it does not train the Mathematics Engine, infer causation, or create trading signals.</p>';
    h+='<div class="stats">'+[['Events available',impact.events_available??0],['Price observations',impact.observations??0],['Minimum samples / group',impact.minimum_samples_per_group??3]].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>';
    h+='<div class="li"><b>Learning status</b><span class="pill WAIT">'+esc((impact.status||'INSUFFICIENT_DATA').replaceAll('_',' '))+'</span></div>';
    const summaries=impact.summaries||[];
@@ -249,7 +249,7 @@ function render(){
  const V={home:vHome,markets:vMarkets,news:vNews,trade:vTrade,chat:vChat,tools:vTools,settings:vSet};
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
-function go(k){S.tab=k;render();window.scrollTo(0,0);if(k==='news'&&!S.news&&!S.newsLoading)loadNews()}
+function go(k){S.tab=k;render();window.scrollTo(0,0);if(k==='news'&&!S.newsLoading)loadNews()}
 function toggleDemo(){S.demoView=!S.demoView;if(S.demoView){S.data=DEMO}else if(S.demo){S.data=null}else{S.loading=true;load()}render()}
 async function fetchAccount(id){
  const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data-v11-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
