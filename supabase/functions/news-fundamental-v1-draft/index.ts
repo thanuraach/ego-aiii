@@ -163,7 +163,7 @@ Deno.serve(async (request: Request) => {
   if (mismatch !== 0) return json({ ok: false, error: "unauthorized_dashboard_request" }, 401);
 
   try {
-    const [settled, cpiResult] = await Promise.all([Promise.allSettled(FEEDS.map(readFeed)), fetchCpiMetrics().then(value => ({ok:true, value})).catch(error => ({ok:false, error:String(error?.message ?? error)}))]);
+    const [settled, cpiResult]: [PromiseSettledResult<any>[], any] = await Promise.all([Promise.allSettled(FEEDS.map(readFeed)), fetchCpiMetrics().then(value => ({ok:true, value})).catch(error => ({ok:false, error:String(error?.message ?? error)}))]);
     const sources = settled.map((result, index) =>
       result.status === "fulfilled"
         ? result.value
