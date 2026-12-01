@@ -12,12 +12,27 @@ const MINUTES: Record<string, number> = {
   "5m": 5, "15m": 15, "1h": 60, "4h": 240,
 };
 
+function constantTimeEqual(expected: string, supplied: string): boolean {
+  if (expected.length !== supplied.length) return false;
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
+  return difference === 0;
+}
+
 Deno.serve(async (request) => {
-  const denied = authorizePaperTradeRequest(request, Deno.env.get("EGO_INTERNAL_CRON_SECRET"));
-  if (denied) return denied;
   try {
     let body: any = {};
     try { body = await request.json(); } catch { body = {}; }
+    if (body.dry_run === true) {
+      const expectedPin = Deno.env.get("DASHBOARD_PIN") ?? "";
+      const suppliedPin = request.headers.get("x-dashboard-pin") ?? "";
+      if (expectedPin.length < 8 || !constantTimeEqual(expectedPin, suppliedPin)) {
+        return json({ ok: false, error: "unauthorized_dashboard_dry_run" }, 401);
+      }
+    } else {
+      const denied = authorizePaperTradeRequest(request, Deno.env.get("EGO_INTERNAL_CRON_SECRET"));
+      if (denied) return denied;
+    }
     const symbol = String(body.symbol ?? "").toUpperCase();
     const timeframe = String(body.timeframe ?? body.interval ?? "15m");
     if (!/^[A-Z0-9]{2,20}USDT$/.test(symbol) || !PRIMARY_TIMEFRAMES.has(timeframe)) {
