@@ -205,6 +205,15 @@ function vNews(){
  if(S.newsErr)h+='<div class="err">'+esc(S.newsErr)+'</div>';
  if(n){
   h+='<div class="stats">'+[['Feeds OK',sources.filter(x=>x.ok).length+'/'+sources.length],['News items',entries.length],['AI calls','0'],['Duplicates removed',n.news_diagnostics?.duplicates_removed??'–']].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>';
+  const impact=n.news_impact_learning||null;
+  if(impact){
+   h+='<h3>News Impact Learning</h3><p class="warn">AI-free historical observation summary. This section compares measured BTC/ETH price movements after official news publication. It does not train the Mathematics Engine or create trading signals.</p>';
+   h+='<div class="stats">'+[['Events available',impact.events_available??0],['Price observations',impact.observations??0],['Minimum samples / group',impact.minimum_samples_per_group??3]].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>';
+   h+='<div class="li"><b>Learning status</b><span class="pill WAIT">'+esc((impact.status||'INSUFFICIENT_DATA').replaceAll('_',' '))+'</span></div>';
+   const summaries=impact.summaries||[];
+   h+=summaries.length?summaries.map(x=>'<div class="li" style="align-items:flex-start"><div><b>'+esc(x.category)+' · '+esc(x.asset)+'</b><small>Horizon: '+esc(x.horizon_minutes)+' minutes · Samples: '+esc(x.sample_count)+'</small><small>Average observed return: '+(x.average_return_pct==null?'Unavailable':(Number(x.average_return_pct)>0?'+':'')+esc(x.average_return_pct)+'%')+'</small><small>Positive: '+esc(x.positive_count)+' · Negative: '+esc(x.negative_count)+'</small></div><span class="pill WAIT">'+esc((x.observed_pattern||'INSUFFICIENT_DATA').replaceAll('_',' '))+'</span></div>').join(''):'<p class="warn">INSUFFICIENT_DATA — no eligible BTC/ETH event reactions were available for comparison.</p>';
+   h+='<p class="warn">'+esc(impact.note||'Observational context only.')+'</p>';
+  }
   const corr=n.market_correlation||{};
   h+='<h3>BTC / ETH market reaction</h3><p class="warn">Measured after publication using Binance 5-minute futures candles. Observed movement only; correlation does not prove causation and is not a trade signal.</p><div class="li"><div><b>Correlation coverage</b><small>Events sampled: '+esc(corr.events_sampled??0)+' · Lookback: '+esc(corr.lookback_days??7)+' days · Horizons: 15m / 1h / 4h</small></div><span class="pill WAIT">OBSERVE</span></div>';
   const macro=n.macro_indicators||[];
