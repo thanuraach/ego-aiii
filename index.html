@@ -383,7 +383,8 @@ function setMt(v){S.mt=v;render()}
 function topList(){return Object.entries(L.map).filter(([s])=>s.endsWith('USDT')&&!BAD.has(s.slice(0,-4))).sort((a,b)=>Number(b[1].q||0)-Number(a[1].q||0)).slice(0,100).map(([s])=>s)}
 async function loadCG(){if(CG&&Date.now()-CG.t<36e5)return;try{const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false');if(!r.ok)return;const a=await r.json();if(!Array.isArray(a)||a.length<20)return;CG={t:Date.now(),l:a.map(x=>String(x.symbol).toUpperCase())};sv('top',CG)}catch(e){}}
 loadCG();setInterval(loadCG,36e5);
-setInterval(updLive,2000);\nsetInterval(()=>{if(S.tab==='news'&&!S.newsLoading)loadNews()},15*60*1000);
+setInterval(updLive,2000);
+setInterval(()=>{if(S.tab==='news'&&!S.newsLoading)loadNews()},15*60*1000);
 render();load();startLive();
 setInterval(()=>{if(!S.demoView&&!S.demo&&(S.tab==='home'||S.tab==='trade'))load()},60000);
 </script>
