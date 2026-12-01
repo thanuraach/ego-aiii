@@ -89,6 +89,38 @@ Deno.serve(async (request) => {
       prepared.push({ timeframe, candles: Number(candles.body?.saved ?? 0) });
     }
 
+    // Preflight the primary snapshot before quota reservation. The legacy
+    // Gemini endpoint reserves quota before its own stale-data check, so block
+    // locally when this producer has not produced a fresh, candle-aligned row.
+    const db = createClient(supabaseUrl, serviceRoleKey);
+    const { data: primary, error: primaryError } = await db.from("indicators")
+      .select("candle_time,calculated_at,data").eq("symbol", symbol).eq("timeframe", interval).maybeSingle();
+    if (primaryError) throw new Error(primaryError.message);
+    const ageMinutes = primary?.calculated_at
+      ? (Date.now() - new Date(primary.calculated_at).getTime()) / 60000
+      : Infinity;
+    if (!primary || !primary.candle_time || !Number.isFinite(ageMinutes) || ageMinutes < 0 || ageMinutes > 25) {
+      return json({
+        ok: false, stage: "preflight", error: "Fresh primary indicators unavailable",
+        age_minutes: Number.isFinite(ageMinutes) ? ageMinutes : null,
+        prepared, gemini_called: false, quota_reserved: false,
+      }, 409);
+    }
+    const { data: latestCandle, error: candleError } = await db.from("candles")
+      .select("open_time,close_time,close").eq("symbol", symbol).eq("timeframe", interval)
+      .lte("close_time", new Date().toISOString()).order("open_time", { ascending: false }).limit(1).maybeSingle();
+    if (candleError) throw new Error(candleError.message);
+    const closePrice = Number(latestCandle?.close), indicatorPrice = Number(primary.data?.price);
+    if (!latestCandle || latestCandle.open_time !== primary.candle_time ||
+        !Number.isFinite(closePrice) || closePrice <= 0 ||
+        !Number.isFinite(indicatorPrice) ||
+        Math.abs(indicatorPrice - closePrice) / closePrice * 100 > 0.0001) {
+      return json({
+        ok: false, stage: "preflight", error: "Indicator snapshot is not aligned to latest closed candle",
+        prepared, gemini_called: false, quota_reserved: false,
+      }, 409);
+    }
+
     // The existing endpoint alone reserves the global daily quota.
     const gemini = createGeminiAnalysisClient({ supabaseUrl, serviceRoleKey });
     let analysis;
