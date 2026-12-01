@@ -136,6 +136,24 @@ revoke all on function public.close_paper_trade_atomic(bigint, integer, timestam
 grant execute on function public.close_paper_trade_atomic(bigint, integer, timestamptz, numeric, text, numeric, numeric, numeric)
   to service_role;
 
+-- Service-role-only Vault accessor used by the Edge Function. The secret itself is never
+-- stored in GitHub, SQL literals, cron command text, or returned to browser clients.
+create or replace function public.get_ego_paper_trade_secret()
+returns text
+language sql
+stable
+security invoker
+set search_path = public, vault, pg_temp
+as $
+  select decrypted_secret
+  from vault.decrypted_secrets
+  where name = 'ego_paper_trade_secret'
+  limit 1;
+$;
+
+revoke all on function public.get_ego_paper_trade_secret() from public, anon, authenticated;
+grant execute on function public.get_ego_paper_trade_secret() to service_role;
+
 alter table public.paper_account_settings enable row level security;
 alter table public.math_signals enable row level security;
 revoke all on table public.paper_account_settings, public.math_signals from anon, authenticated;
