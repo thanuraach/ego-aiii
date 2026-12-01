@@ -95,12 +95,27 @@ async function fetchCpiMetrics() {
     const latest = annual.at(-1), yearAgo = annual.at(-13), previous = annual.at(-2), previousYearAgo = annual.at(-14);
     const saLatest = monthly.at(-1), saPrevious = monthly.at(-2);
     const pct = (a: number, b: number) => b > 0 ? Number(((a / b - 1) * 100).toFixed(3)) : null;
+    const actualYoy = latest && yearAgo ? pct(latest.value, yearAgo.value) : null;
+    const previousYoy = previous && previousYearAgo ? pct(previous.value, previousYearAgo.value) : null;
+    const mom = saLatest && saPrevious ? pct(saLatest.value, saPrevious.value) : null;
+    const trend = actualYoy == null || previousYoy == null ? "INSUFFICIENT_DATA" :
+      actualYoy - previousYoy > 0.05 ? "INFLATION_ACCELERATING" :
+      actualYoy - previousYoy < -0.05 ? "INFLATION_COOLING" : "BROADLY_STABLE";
+    const ruleAnalysis = trend === "INFLATION_ACCELERATING"
+      ? "Year-over-year inflation increased versus the previous month. This may delay expectations for rate cuts; monitor U.S. yields, the dollar and BTC/ETH response. Not a SHORT signal."
+      : trend === "INFLATION_COOLING"
+      ? "Year-over-year inflation eased versus the previous month. This may support expectations for rate cuts; monitor U.S. yields, the dollar and BTC/ETH response. Not a LONG signal."
+      : trend === "BROADLY_STABLE"
+      ? "Year-over-year inflation is broadly unchanged versus the previous month. Check the full release and market reaction; no directional signal."
+      : "Not enough published monthly values to calculate the trend.";
     return {
       indicator: name,
       period: latest?.label ?? null,
-      actual_yoy_pct: latest && yearAgo ? pct(latest.value, yearAgo.value) : null,
-      previous_yoy_pct: previous && previousYearAgo ? pct(previous.value, previousYearAgo.value) : null,
-      actual_mom_sa_pct: saLatest && saPrevious ? pct(saLatest.value, saPrevious.value) : null,
+      actual_yoy_pct: actualYoy,
+      previous_yoy_pct: previousYoy,
+      actual_mom_sa_pct: mom,
+      trend,
+      rule_analysis: ruleAnalysis,
       source: "U.S. Bureau of Labor Statistics Public Data API v1",
       series_ids: [unadjustedId, adjustedId],
       forecast_pct: null,
