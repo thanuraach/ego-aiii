@@ -148,7 +148,16 @@ function vHome(){
  h+='<span class="chip" id="clk"></span></div></section>'+accountPicker()+'<div id="strip" class="row" style="margin-top:14px"></div>'+banner();
  if(S.loading&&!d)return h+sk();
  if(!d)return h;
- const p=d.paper||{},sc=d.scan||[];
+ const p=d.paper||{},sc=d.scan||[],top=d.top100||null;
+ if(top){
+  const items=top.items||[];
+  const done=items.filter(x=>x.status==='completed').length;
+  const partial=items.filter(x=>x.status==='partial').length;
+  const failed=items.filter(x=>x.status==='failed').length;
+  h+='<div class="card"><h2>Top 100 Coin Scanner</h2><div class="stats"><div class="stat"><b>'+items.length+'/100</b><span>Coins loaded</span></div><div class="stat"><b>'+done+'</b><span>Complete</span></div><div class="stat"><b>'+partial+'</b><span>Partial · '+failed+' failed</span></div></div><p class="warn">Job: '+esc(top.status)+' · Progress: '+Number(top.completed_symbols||0)+'/100 · 7 timeframes: 5m, 15m, 1h, 4h, 8h, 1d, 1w</p><div style="max-height:360px;overflow:auto;border-top:1px solid var(--line);margin-top:10px">'+items.map(x=>'<div class="li"><div><b>#'+(Number(x.scan_index)+1)+' '+esc(x.symbol)+'</b><small>'+((Number(x.candle_failures)||0)+(Number(x.indicator_failures)||0))+' data/indicator issues</small></div><span class="st '+(x.status==='completed'?'live':x.status==='failed'?'needs':'nb')+'">'+esc(x.status)+'</span></div>').join('')+'</div></div>';
+ }else{
+  h+='<div class="card"><h2>Top 100 Coin Scanner</h2><p class="warn">No scan job has been created yet.</p></div>';
+ }
  h+='<div class="card"><h2>'+t('paper')+'</h2><div class="stats"><div class="stat"><b>'+fp(p.equity)+'</b><span>'+t('equity')+'</span></div><div class="stat"><b>'+(p.return_pct==null?'–':p.return_pct+'%')+'</b><span>'+t('ret')+'</span></div><div class="stat"><b>'+(p.win_rate_pct==null?'–':p.win_rate_pct+'%')+'</b><span>'+t('win')+' ('+(p.closed_count||0)+')</span></div></div>'+(p.warning?'<p class="warn">'+esc(p.warning)+'</p>':'')+'</div>';
  h+='<div class="g g2"><div class="card"><h2>'+t('topShort')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='SHORT'),'short_score','SHORT')+'</div><div class="card"><h2>'+t('topLong')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='LONG'),'long_score','LONG')+'</div></div>';
  h+='<p class="warn">'+sc.filter(r=>r.rule_decision==='WAIT').length+' '+t('waitN')+'</p>';
@@ -171,8 +180,18 @@ function vChat(){
  '<div class="q"><span class="warn" style="margin:0;align-self:center">'+t('quick')+':</span>'+['q1','q2','q3'].map(k=>'<button onclick="ask(\''+k+'\')">'+t(k)+'</button>').join('')+'</div></div>'+
  (rec.length?'<div class="card"><h2>'+t('recent')+'</h2>'+rec.map(x=>'<div class="li"><span>'+esc(x.m.slice(0,70))+'</span></div>').join('')+'</div>':'')}
 function vTools(){
- const L=[['tTrade','trade','live'],['tChat','chat','needs'],['tSmart','chat','needs'],['tCode','tools','needs'],['tImg','tools','nb'],['tDoc','tools','nb']];
- return '<div class="card"><h2>'+t('tl')+'</h2>'+L.map(x=>'<div class="li"><div class="tool"><i>'+ico(x[1])+'</i><b>'+t(x[0])+'</b></div><span class="st '+x[2]+'">'+t(x[2]==='nb'?'nb':x[2])+'</span></div>').join('')+'</div>'}
+ const systems=[
+  ['Top 100 market scanner','scan-top100-batch-v2','live'],
+  ['Multi-timeframe technical indicators','partial-indicator-engine / math-indicator-enhance','live'],
+  ['Mathematical signal engine','math-signal-producer-v1-draft','live'],
+  ['Mathematics paper automation','math-paper-cycle-draft','live'],
+  ['Gemini AI analysis','ai-analyze-gemini','needs'],
+  ['Fundamental & crypto news','news-fundamental-v1-draft','live'],
+  ['Risk controls & paper trading','paper-trade / combine-signal','live'],
+  ['Learning from losing trades','Trade-history data available; analyzer status needs verification','nb']
+ ];
+ return '<div class="card"><h2>System status</h2>'+systems.map(x=>'<div class="li"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div><span class="st '+x[2]+'">'+(x[2]==='live'?'Deployed':x[2]==='needs'?'Quota limited':'Verify')+'</span></div>').join('')+'<p class="warn">“Deployed” means an Edge Function exists; it does not guarantee the latest run succeeded. Gemini is currently quota-limited. No real Binance orders are enabled.</p></div>';
+}
 function vSet(){
  const c=S.cfg;
  return '<div class="card"><h2>'+t('settings')+'</h2><label>'+t('url')+'</label><input type="url" id="cu" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||'')+'"><label>'+t('anon')+'</label><input type="password" id="ca" value="'+esc(c.anon||'')+'"><label>'+t('pin')+'</label><input type="password" id="cp" value="'+esc(c.pin||'')+'"><label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="cc" '+(c.chatOn?'checked':'')+' style="width:22px;height:22px"> '+t('chatOn')+'</label><div class="row"><button class="btn" onclick="saveCfg()">'+t('save')+'</button><button class="btn o" onclick="saveCfg(true)">'+t('test')+'</button></div><p class="warn" id="cs"></p></div>'}
