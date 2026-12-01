@@ -1,3 +1,4 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authorizePaperTradeRequest } from "../paper-trade-v12-draft/authorization.ts";
 import { createGeminiAnalysisClient, GeminiAnalysisError, type GeminiUsageType } from "../_shared/gemini-analysis-client.ts";
 
