@@ -4,9 +4,9 @@ Status: DESIGN / REVIEW ONLY. Not a deployable Edge Function. Production v16 is 
 
 ## Four review fixes applied to the shared draft
 
-1. ADX/DI now contributes to the trend component only when ADX confirms a trend and +DI/-DI gives a direction.
-2. Data-quality output now lists missing decision evidence: candle count/order, minimum directional higher-timeframe votes, volume ratio, valid opposing S/R and ATR regime.
-3. Neutral volatility no longer awards points to both LONG and SHORT. It is a risk gate. Volume points require a matching candle direction. Loss-learning contributes points only when at least five loss records and current risk tags exist; otherwise it contributes zero.
+1. ADX/DI contributes to the trend component only when ADX confirms a trend and +DI/-DI gives a direction.
+2. Data-quality output lists missing decision evidence: candle count/order, minimum directional higher-timeframe votes, volume ratio, valid opposing S/R and ATR regime.
+3. Neutral volatility does not award points to both LONG and SHORT. It is a risk gate. Volume points require a matching candle direction. Loss-learning contributes only when usable loss samples and current risk tags exist.
 4. Candle order is explicit in MathInput. The evaluator normalizes either oldest-to-newest or newest-to-oldest before evaluating the last two candles. Unknown order forces WAIT.
 
 ## Findings from active v16
@@ -15,40 +15,60 @@ Status: DESIGN / REVIEW ONLY. Not a deployable Edge Function. Production v16 is 
 - The existing risk/reward preview uses a constructed R multiple instead of measuring actual target-room divided by stop-distance.
 - Candle volume is a volume-activity proxy, not order-book liquidity.
 - The normal combine-signal path inserts into signals. A mathematics-only preview must be explicitly isolated before it can be enabled.
+- The active v16 handler validates each timeframe against the latest closed candle and requires indicator candle_time to match candle open_time exactly.
 
-## Proposed integration
+## Snapshot adapter
 
-1. Import evaluateMathematics from ../_shared/math-engine.ts.
-2. Preserve the current v16 default path until a separately approved opt-in is implemented.
-3. Add a read-only math_preview request branch.
-4. Load only fully closed candles and matching, fresh indicator rows for each timeframe.
-5. Confirm actual database candle ordering, then set candleOrder explicitly. Never infer it from a sample.
-6. Build the MathInput from validated indicators, core timeframe votes, and up to 100 actual losing paper trades.
-7. Normalize recurring loss reasons into stable tags. Do not infer a loss rate from losses alone.
-8. Call evaluateMathematics and return its decision, scores, data-quality notes and preview levels.
-9. In preview mode, return zero for signals_created, paper_trades_created and real_orders_placed.
-10. Do not call AI providers or write to any database table in math_preview mode.
-11. If weekly data is absent or stale, report partial higher-timeframe coverage; never fabricate a weekly vote.
+File: `math-preview-adapter.ts`. It is a pure transformation module; it does not create a Supabase client or query production.
+
+It maps the observed `indicators.data` JSON fields:
+- `price`, `atr14`, `rsi14`
+- `ema.e20/e50/e200`
+- `macd.hist`
+- `adx14.adx/plus_di/minus_di`
+- `support_50`, `resistance_50`
+- `fibonacci_100.levels`
+
+Adapter safeguards:
+1. Caller supplies fetched indicator snapshots, closed candle rows, and losing trades. No service-role key or credential is embedded.
+2. Primary and higher-timeframe snapshots must be fresh, align to the latest closed candle open_time, and match the indicator price to that candle close.
+3. Candle rows are sorted newest-first and marked `newest_to_oldest`; only fully closed, structurally valid candles are retained.
+4. Volume ratio is latest closed candle volume divided by the preceding 20 closed candles' average volume. Fewer than 21 rows means no ratio and the Mathematics Engine should WAIT.
+5. Only strictly higher timeframes than the selected primary timeframe become HTF votes. Missing weekly data is reported, never fabricated.
+6. At most 100 actual negative-PnL trades are passed, newest first. The current schema only provides exit_reason, not causal reason tags. Therefore the adapter does NOT invent tags; loss-learning cannot apply until a future approved schema/workflow stores validated reason tags.
+7. The adapter does not assume candle volume is order-book liquidity.
+
+The outer future handler must query only `status='CLOSED' AND pnl < 0`, order by `closed_at DESC`, limit 100, and pass those rows to the adapter. Do not include open trades or wins in the loss sample.
+
+## Proposed handler integration — not implemented
+
+1. Preserve the current v16 default path and existing `preview` / `quality_preview` paths.
+2. Add a separate opt-in `math_preview:true` branch.
+3. Fetch primary and higher timeframe indicator rows, fully closed candle rows, and up to 100 closed negative-PnL trades.
+4. Pass those read-only snapshots to `buildMathInputFromSnapshots`.
+5. If adapter result is not ready, return WAIT with its diagnostics. Otherwise call only `evaluateMathematics`.
+6. Return scores, components, levels, data-quality notes and counters `signals_created:0`, `paper_trades_created:0`, `real_orders_placed:0`.
+7. Place this branch before any `ai_analyses` query. It must not write to any database table or call AI/exchange APIs.
+8. The old v16 default branch should remain byte-for-byte unchanged except for the minimal early opt-in branch.
 
 ## Eight weights / score policy
 
 Trend 20; Support/Resistance 15; RSI+MACD Momentum 15; Volume activity 10; ATR volatility 10 (risk gate, no neutral score); Fibonacci+Price Action 10; true Risk/Reward 10; loss-pattern learning 10 (only with usable samples and a current matching risk tag).
 
-The score threshold remains 70 with a 10-point directional lead. Because volatility is a gate rather than a directional reward, do not interpret its zero score as bullish or bearish evidence.
+The score threshold remains 70 with a 10-point directional lead. Since volatility is a gate rather than a directional reward, its zero score is not bullish or bearish evidence.
 
-## Test status
+## Tests
 
-- Unit regression tests were expanded in supabase/functions/tests/math-engine-test.ts.
-- Tests cover invalid inputs, protective levels, minimum higher-timeframe evidence, volume labeling, actual loss sample counts, all eight components, directional ADX/DI, no neutral-score inflation, candle-order normalization, missing evidence, and unknown candle order.
-- Deno tests have NOT yet been executed in a Deno runtime. Do not report them as passing.
-- Full Edge Function integration tests have NOT yet been implemented: the production v16 handler must be fetched and reviewed before writing a test that can prove AI calls and database writes are absent in math_preview.
+- Existing math-engine tests and pure preview-builder tests previously passed in GitHub Actions: 19 passed, 0 failed.
+- Added adapter tests in `supabase/functions/tests/math-preview-adapter-test.ts` for JSON field mapping, candle sorting, volume ratio, stale/misaligned snapshots, HTF filtering, missing weekly data and loss sample honesty.
+- GitHub Actions workflow now includes all three test files. Adapter tests have just been added; their result is pending. Do not claim they passed until the workflow run completes successfully.
+- These are unit tests for pure code, not full Edge Function integration tests. The actual request handler has not yet been refactored or tested with spies that prove the AI query and DB writes are absent.
 
 ## Safety and acceptance gates
 
 - WAIT whenever required data or the evidence threshold is insufficient.
-- Direction requires score >=70, a 10-point lead, adequate closed-candle history, at least three directional higher-timeframe votes and actual R:R meeting the configured minimum.
-- Loss learning does not pretend a smaller sample contains 100 losses.
+- Direction requires score >=70, a 10-point lead, at least 20 recent closed candles, at least three directional higher-timeframe votes, valid S/R and actual R:R meeting the configured minimum.
+- Loss learning must not pretend a smaller sample contains 100 losses.
 - Real order-book liquidity remains unavailable until a depth feed is implemented and validated.
-- Before implementation, verify candle ordering, indicator JSON mapping, loss-reason taxonomy and the active v16 diff.
-- Run Deno unit and integration tests before considering any production change.
-- Obtain separate approval before SQL writes, Edge Function changes or deployment.
+- Do not deploy or change active Supabase functions, SQL schema, cron schedules, legacy paper-trading accounts or trades as part of this draft.
+- Obtain separate approval before SQL writes, production Edge Function changes or deployment.
