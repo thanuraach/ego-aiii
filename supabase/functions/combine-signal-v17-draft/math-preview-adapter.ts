@@ -27,6 +27,7 @@ export interface LossTradeSnapshot {
   pnl: number | string;
   exit_reason?: string | null;
   closed_at: string;
+  risk_tags?: string[] | null;
 }
 
 export interface MathAdapterInput {
