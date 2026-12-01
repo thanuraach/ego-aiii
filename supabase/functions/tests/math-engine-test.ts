@@ -25,3 +25,15 @@ Deno.test("untagged historical losses never grant positive loss-learning points"
   assertEquals(r.components.lossLearning.long,0);
   assertEquals(r.components.lossLearning.short,0);
 });
+
+Deno.test("risk factors are exposed as tags for future Mathematics loss learning",()=>{
+  const r=evaluateMathematics(input({rsi14:75,volumeRatio:0.4}));
+  assert(r.riskTags.includes("overbought"));
+  assert(r.riskTags.includes("weak_volume_confirmation"));
+});
+Deno.test("five tagged losses can activate the bounded learning penalty",()=>{
+  const losses=Array.from({length:5},()=>({direction:"LONG" as const,reason_tags:["overbought"]}));
+  const r=evaluateMathematics(input({rsi14:75,last100Losses:losses}));
+  assertEquals(r.dataQuality.lossLearningApplied,true);
+  assert(r.components.lossLearning.long<10);
+});
