@@ -11,7 +11,7 @@
   function assess(c,f,s,a,side){
     const n=c.length,last=n-1,long=side==="LONG",crossStart=Math.max(1,last-12);let cross=-1;
     for(let i=last;i>=crossStart;i--){if(long?f[i-1]<=s[i-1]&&f[i]>s[i]:f[i-1]>=s[i-1]&&f[i]<s[i]){cross=i;break;}}
-    const checks={crossover:cross>=0,slope:false,separation:false,pullback:false,rejection:false,breakout:false};
+    const checks={crossover:cross>=0,slope:null,separation:null,pullback:null,rejection:null,breakout:null};
     if(cross<0)return{side,valid:false,checks,reason:"No recent EMA crossover in the last 12 closed candles."};
     const base=Math.max(cross,last-3),sep=Math.abs(f[last]-s[last]),oldSep=Math.abs(f[base]-s[base]);
     checks.slope=long?f[last]>f[base]&&s[last]>s[base]:f[last]<f[base]&&s[last]<s[base];
@@ -32,6 +32,9 @@
         return{side,valid:true,checks,crossIndex:cross,pullbackIndex:p,rejectionIndex:rej,breakoutIndex:k,swingLevel:swing,entry,stopLoss:stop,takeProfit:long?entry+2*risk:entry-2*risk,riskReward:2,leverageCap:5,signalCandleCloseTime:new Date(c[k].t).toISOString(),reason:"All six conditions passed on a closed candle."};
       }
     }
+    if(checks.pullback===null)checks.pullback=false;
+    if(checks.pullback&&checks.rejection===null)checks.rejection=false;
+    if(checks.rejection&&checks.breakout===null)checks.breakout=false;
     return{side,valid:false,checks,reason:!checks.pullback?"No controlled EMA-zone pullback.":!checks.rejection?"EMA-zone rejection not confirmed.":"No close beyond the pre-pullback minor swing."};
   }
   async function analyze(symbol,interval){
