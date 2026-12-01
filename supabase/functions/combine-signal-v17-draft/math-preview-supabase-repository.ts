@@ -43,10 +43,11 @@ export function createSupabaseMathPreviewRepository(
     },
 
     async loadLosingTrades(_symbol, limit) {
-      // Global latest closed losses are sampled; no causal tags are inferred.
+      // Only the Mathematics paper account contributes its own prior losses; stored pre-trade risk tags are not claimed as proven causes.
       const { data, error } = await supabase
         .from("paper_trades")
         .select("direction,pnl,risk_tags,exit_reason,closed_at")
+        .eq("account_id", 3)
         .not("closed_at", "is", null)
         .lt("pnl", 0)
         .order("closed_at", { ascending: false })
@@ -57,9 +58,9 @@ export function createSupabaseMathPreviewRepository(
 
     async loadMinimumRiskReward() {
       const { data, error } = await supabase
-        .from("risk_settings")
+        .from("paper_account_settings")
         .select("min_risk_reward")
-        .eq("id", 1)
+        .eq("account_id", 3)
         .maybeSingle();
       if (error) throw error;
       const value = Number(data?.min_risk_reward);
