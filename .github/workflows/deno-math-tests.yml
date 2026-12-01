@@ -43,5 +43,8 @@ jobs:
       - name: Type-check draft combine-signal v17 entrypoint
         run: deno check supabase/functions/combine-signal-v17-draft/index.ts
 
+      - name: Type-check guarded paper-trade v12 draft
+        run: deno check supabase/functions/paper-trade-v12-draft/index.ts
+
       - name: Run mathematics, preview and paper-trade authorization tests
         run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts
