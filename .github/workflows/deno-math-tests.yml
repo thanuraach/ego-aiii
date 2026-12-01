@@ -1,4 +1,4 @@
-name: Draft Mathematics Deno Tests
+name: Draft Mathematics and Paper Trading Tests
 
 on:
   push:
@@ -8,13 +8,8 @@ on:
       - ".github/workflows/deno-math-tests.yml"
       - "supabase/functions/_shared/math-engine.ts"
       - "supabase/functions/combine-signal-v17-draft/**"
-      - "supabase/functions/tests/math-engine-test.ts"
-      - "supabase/functions/tests/math-preview-test.ts"
-      - "supabase/functions/tests/math-preview-adapter-test.ts"
-      - "supabase/functions/tests/math-preview-handler-test.ts"
-      - "supabase/functions/tests/math-preview-route-test.ts supabase/functions/tests/paper-trade-auth-test.ts"
       - "supabase/functions/paper-trade-v12-draft/**"
-      - "supabase/functions/tests/paper-trade-auth-test.ts"
+      - "supabase/functions/tests/**"
 
 permissions:
   contents: read
@@ -25,7 +20,7 @@ concurrency:
 
 jobs:
   deno-tests:
-    name: Deno mathematics tests
+    name: Deno mathematics and paper-trading tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,8 +38,8 @@ jobs:
       - name: Type-check draft combine-signal v17 entrypoint
         run: deno check supabase/functions/combine-signal-v17-draft/index.ts
 
-      - name: Type-check guarded paper-trade v12 draft
+      - name: Type-check guarded account-scoped paper-trade v12 draft
         run: deno check supabase/functions/paper-trade-v12-draft/index.ts
 
-      - name: Run mathematics, preview and paper-trade authorization tests
-        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts
+      - name: Run all mathematics, preview, authorization, account-scope and atomic-close tests
+        run: deno test --no-check=false supabase/functions/tests/
