@@ -334,9 +334,9 @@ async function send(){
 
 const base=()=>{try{return new URL(S.cfg.url).origin}catch(e){return(S.cfg.url||'').replace(/\/$/,'')}};
 const IVS=['5m','15m','1h','4h'];S.an=null; // Mathematics preview supports these primary timeframes; higher timeframes are validated automatically.
-function openAn(sym){S.an={sym,iv:(S.an&&S.an.iv)||'15m',loading:false,res:null,err:null};drawAn()}
+function openAn(sym){S.an={sym,iv:(S.an&&S.an.iv)||'15m',loading:false,res:null,multiResults:null,err:null};drawAn()}
 function closeAn(){S.an=null;const x=$('#sheet');if(x)x.remove()}
-function setIv(v){S.an.iv=v;S.an.res=null;S.an.err=null;drawAn()}
+function setIv(v){S.an.iv=v;S.an.res=null;S.an.multiResults=null;S.an.err=null;drawAn()}
 function drawAn(){let sh=$('#sheet');if(!sh){sh=document.createElement('div');sh.id='sheet';sh.className='sheet';sh.onclick=e=>{if(e.target===sh)closeAn()};document.body.appendChild(sh)}sh.innerHTML='<div>'+vAn()+'</div>';updLive()}
 async function runAn(){
  const c=S.cfg,a=S.an;
@@ -371,13 +371,31 @@ async function runAn(){
  }
  a.loading=false;if(S.an===a)drawAn();
 }
+async function runAllAn(){
+ const c=S.cfg,a=S.an;
+ if(!(c.url&&c.anon&&c.pin)){a.err='Connect your Supabase details in Settings first.';drawAn();return}
+ a.loading=true;a.err=null;a.res=null;a.multiResults=[];drawAn();
+ const H={'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin};
+ for(const interval of IVS){
+  try{
+   const r=await fetch(base()+'/functions/v1/math-signal-producer-v1-draft',{method:'POST',headers:H,body:JSON.stringify({symbol:a.sym,interval,dry_run:true})});
+   let j;try{j=await r.json()}catch(_){throw new Error('Invalid JSON · HTTP '+r.status)}
+   if(!r.ok||!j.ok){const detail=j.detail??j.error??j.message??('HTTP '+r.status);throw new Error(typeof detail==='string'?detail:JSON.stringify(detail))}
+   const p=j.proposed_signal||{},raw=p.reasons||{};
+   const m=j.mathematics||{decision:j.decision||j.status||'WAIT',scores:raw.scores||j.scores||{},components:raw.components||j.components||{},dataQuality:raw.data_quality||j.data_quality||{},reasons:raw.reasons||j.reasons||[],riskTags:raw.risk_tags||j.risk_tags||[],levels:p.entry?{entry:p.entry,stopLoss:p.stop_loss,takeProfit:p.tp2,riskReward:p.risk_reward}:null,diagnostics:j.diagnostics||{}};
+   a.multiResults.push({...j,decision:j.decision||m.decision||j.status||'WAIT',interval,mathematics:m,proposed_signal:p});
+  }catch(e){a.multiResults.push({interval,decision:'ERROR',error:String(e.message||e)})}
+  a.step='Completed '+a.multiResults.length+' / '+IVS.length+' timeframes';drawAn();
+ }
+ a.loading=false;if(S.an===a)drawAn();
+}
 function vAn(){const a=S.an;
  let h='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">'+esc(a.sym.replace('USDT',''))+' <small style="font-size:14px;color:var(--mute)">USDT</small> <span id="shp" class="px"></span></h2><button class="btn o" onclick="closeAn()" style="min-height:40px;padding:6px 16px">&#10005;</button></div>';
  h+='<div class="q">'+IVS.map(v=>'<button class="'+(a.iv===v?'a':'')+'" onclick="setIv(\''+v+'\')">'+v+'</button>').join('')+'</div>';
- h+='<div class="row"><button class="btn" onclick="runAn()" '+(a.loading?'disabled':'')+'>Analyze now</button></div>';
+ h+='<div class="row"><button class="btn" onclick="runAn()" '+(a.loading?'disabled':'')+'>Analyze '+esc(a.iv)+'</button><button class="btn o" onclick="runAllAn()" '+(a.loading?'disabled':'')+'>Analyze all 4</button></div>';
  if(a.loading)h+='<div class="b a ty" style="margin-top:14px;display:inline-block"><span></span><span></span><span></span></div><p class="warn">'+esc(a.step||'Starting…')+' This can take up to a minute.</p>';
  if(a.err)h+='<div class="err">'+esc(a.err)+'</div>';
- if(a.res)h+=vRes(a.res);
+ if(a.res)h+=vRes(a.res);if(a.multiResults?.length)h+='<h2 style="margin-top:18px">All timeframe results</h2>'+a.multiResults.map(x=>'<div class="card" style="margin-top:10px"><h2>'+esc(x.interval)+' · '+esc(x.decision||'WAIT')+'</h2>'+(x.error?'<div class="err">'+esc(x.error)+'</div>':vRes(x))+'</div>').join('');
  return h}
 function vRes(r){
  const m=r.mathematics||{},d=r.decision||m.decision||r.status||'WAIT';
