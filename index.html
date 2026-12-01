@@ -98,14 +98,17 @@ header{position:fixed;left:210px;right:0;top:0}main{padding-top:104px}}
 <nav id="nav"></nav>
 <script>
 const T={
-en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'AI engine live',aiOff:'AI engine not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO: sample data, not real. Add your connection in Settings.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
+en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO: sample data, not real. Add your connection in Settings.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
 };
 const IC={markets:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',trade:'<path d="M3 17l5-5 4 4 8-9M15 7h5v5"/>',chat:'<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.500A8 8 0 1 1 21 12z"/>',tools:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=localStorage.getItem('ego_'+k);return v?JSON.parse(v):d}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}}
-const S={lang:'en',tab:'home',cfg:ls('cfg',{}),data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
+const savedCfg=ls('cfg',{});
+// Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
+if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((Date.now()-new Date(i))/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -122,11 +125,27 @@ function pill(d){return '<span class="pill '+esc(d||'WAIT')+'">'+esc(d||'WAIT')+
 function cand(rows,key,sc){return rows.length?rows.map(r=>'<div class="li"><div><b>'+esc(r.symbol)+'</b><small>'+sc+' '+r[key]+'/5 · ADX '+Math.round(r.adx)+' · '+fp(r.price)+' · '+(Number(r.change_pct_24h)>0?'+':'')+Number(r.change_pct_24h).toFixed(1)+'%</small></div>'+pill(r.rule_decision)+'</div>').join(''):'<p class="warn">'+t('none')+'</p>'}
 function sk(){return '<div class="sk"></div><div class="sk"></div><div class="sk"></div>'}
 function banner(){return (S.demo?'<div class="demo">'+t('demo')+'</div>':'')+(S.err?'<div class="err">'+t('err')+' '+esc(S.err)+'</div>':'')}
+function accountPicker(){
+ const options=[
+  [1,'Legacy Paper Trading — existing account'],
+  [2,'AI Paper Trading — $100 · paused'],
+  [3,'Mathematics Paper Trading — $100 · setup']
+ ];
+ const note=S.accountId===1?'Existing account and trade history are preserved.':
+  S.accountId===2?'Separate $100 AI account. Automation remains OFF until its dedicated worker is enabled.':
+  'Separate $100 Mathematics account. Signal producer is not active yet; no trades will be opened.';
+ return '<div class="card"><label for="accountPick">Paper Trading Account</label><select id="accountPick" onchange="setAccount(this.value)" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit">'+options.map(x=>'<option value="'+x[0]+'" '+(S.accountId===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select><p class="warn">'+note+'</p></div>';
+}
+function setAccount(value){
+ const id=Number(value);
+ if(![1,2,3].includes(id))return;
+ S.accountId=id;S.data=null;S.err=null;S.loading=true;load();
+}
 function vHome(){
  const d=S.data,live=!S.demo&&!S.err&&d;
  let h='<section class="hero"><h1>'+t('hello')+'</h1><p>'+t('sub')+'</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?t('aiOn'):t('aiOff'))+'</span>';
  if(d&&d.status)h+='<span class="chip">'+t('auto')+': <b>'+(d.status.automation_enabled?t('on'):t('off'))+'</b></span><span class="chip">'+t('lastScan')+': '+ago(d.status.last_scan)+' ('+dt(d.status.last_scan)+')</span>';
- h+='<span class="chip" id="clk"></span></div></section><div id="strip" class="row" style="margin-top:14px"></div>'+banner();
+ h+='<span class="chip" id="clk"></span></div></section>'+accountPicker()+'<div id="strip" class="row" style="margin-top:14px"></div>'+banner();
  if(S.loading&&!d)return h+sk();
  if(!d)return h;
  const p=d.paper||{},sc=d.scan||[];
@@ -137,7 +156,7 @@ function vHome(){
  h+='<div class="card"><h2>'+t('open')+'</h2>'+(o.length?o.map(x=>'<div class="li"><div><b>'+esc(x.symbol)+'</b><small>'+t('entry')+' '+fp(x.entry)+' · '+fp(x.price)+'</small><small>Opened '+dt(x.opened_at)+'</small></div><div style="text-align:right">'+pill(x.direction)+'<small style="color:'+(Number(x.unrealized_pnl)>=0?'#0B7A47':'#B4232A')+'">'+(x.unrealized_pnl==null?'–':(x.unrealized_pnl>0?'+':'')+x.unrealized_pnl)+'</small></div></div>').join(''):'<p class="warn">'+t('none')+'</p>')+'</div><p class="warn">'+t('warn')+'</p>';
  return h}
 function vTrade(){
- const d=S.data;let h=banner();
+ const d=S.data;let h=accountPicker()+banner();
  if(S.loading&&!d)return h+sk();
  const s=(d&&d.signals)||[];
  const P=(d&&d.paper)||{},O=P.open_trades||[],C=P.closed_trades||[];
@@ -168,15 +187,23 @@ async function load(){
  const c=S.cfg;
  if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.demo=true;S.err=null;S.loading=false;render();return}
  S.demo=false;
- try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m'})});
+ try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:S.accountId})});
   const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));S.data=j;S.err=null}
  catch(e){S.err=String(e.message||e)}
  S.loading=false;render()}
 function saveCfg(test){
- S.cfg={url:$('#cu').value.trim(),anon:$('#ca').value.trim(),pin:$('#cp').value,chatOn:$('#cc').checked};sv('cfg',S.cfg);
- $('#cs').textContent=t('saved');
- if(test){S.loading=true;load().then(()=>{$('#cs').textContent=S.err?(t('err')+' '+S.err):t('ok')})}
- else load()}
+ const next={url:$('#cu').value.trim(),anon:$('#ca').value.trim(),pin:$('#cp').value,chatOn:$('#cc').checked};
+ S.cfg=next;
+ // Persist only the public project URL/key and chat toggle. Never persist the dashboard PIN.
+ sv('cfg',{url:next.url,anon:next.anon,chatOn:next.chatOn});
+ if(test&&!(next.url&&next.anon&&next.pin)){const el=$('#cs');if(el)el.textContent='Enter the Supabase URL, public API key, and dashboard PIN before testing.';return}
+ const el=$('#cs');if(el)el.textContent=test?'Testing connection…':'Saving settings…';
+ S.loading=true;
+ load().then(()=>{const result=$('#cs');if(!result)return;
+  if(test)result.textContent=S.err?(t('err')+' '+S.err):(S.demo?'Not connected: demo data is being shown.':t('ok'));
+  else result.textContent=S.err?('Settings saved, but dashboard connection failed: '+S.err):'Settings saved. Dashboard PIN is kept only in this page session.';
+ });
+}
 function ask(k){$('#msg').value=t(k);send()}
 async function send(){
  const i=$('#msg');const m=i.value.trim();if(!m)return;
@@ -190,7 +217,7 @@ async function send(){
  S.typing=false;S.chat.push({r:'a',m:reply});sv('chat',S.chat.slice(-40));render()}
 
 const base=()=>{try{return new URL(S.cfg.url).origin}catch(e){return(S.cfg.url||'').replace(/\/$/,'')}};
-const IVS=['5m','15m','30m','1h','4h','1d'];S.an=null;
+const IVS=['5m','15m','1h','4h','1d'];S.an=null; // 30m is temporarily hidden: the backend prepare pipeline does not refresh 30m candles/indicators.
 function openAn(sym){S.an={sym,iv:(S.an&&S.an.iv)||'15m',loading:false,res:null,err:null};drawAn()}
 function closeAn(){S.an=null;const x=$('#sheet');if(x)x.remove()}
 function setIv(v){S.an.iv=v;S.an.res=null;S.an.err=null;drawAn()}
@@ -200,7 +227,7 @@ async function runAn(){const c=S.cfg,a=S.an;if(!(c.url&&c.anon&&c.pin)){a.err='C
  try{const H={'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin};
   const go=async ph=>{const r=await fetch(base()+'/functions/v1/analyze-coin',{method:'POST',headers:H,body:JSON.stringify({symbol:a.sym,interval:a.iv,phase:ph})});let j;try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status+(r.status===504?' (timeout)':''))}if(!r.ok||!j.ok)throw new Error((j.error||j.message||('HTTP '+r.status))+(j.timings?' '+JSON.stringify(j.timings):''));return j};
   a.step='Step 1 of 2: candles and indicators…';drawAn();await go('prepare');
-  a.step='Step 2 of 2: AI analysis and decision…';drawAn();a.res=await go('analyze')}catch(e){a.err=String(e.message||e)}
+  a.step='Step 2 of 2: combined rule + Gemini AI analysis…';drawAn();a.res=await go('analyze')}catch(e){a.err=String(e.message||e)}
  a.loading=false;if(S.an===a)drawAn()}
 function vAn(){const a=S.an;
  let h='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">'+esc(a.sym.replace('USDT',''))+' <small style="font-size:14px;color:var(--mute)">USDT</small> <span id="shp" class="px"></span></h2><button class="btn o" onclick="closeAn()" style="min-height:40px;padding:6px 16px">&#10005;</button></div>';
@@ -212,7 +239,7 @@ function vAn(){const a=S.an;
  return h}
 function vRes(r){const d=r.decision,k=(x,y)=>'<div><span>'+x+'</span><b>'+y+'</b></div>',I=r.indicators||{},E=I.ema||{},A=I.adx||{},M=I.macd_hist;
  let h='<div class="row" style="align-items:center;margin-top:16px"><span class="pill big '+esc(d)+'">'+esc(d)+'</span>'+(r.disagreement?'<span class="pill tag">DISAGREEMENT</span>':'')+(r.cached?'<span class="chip">recent result</span>':'')+'</div>';
- h+='<p class="warn">Rule engine: <b>'+esc(r.rule||'–')+'</b> &middot; Gemini: <b>'+esc(r.gemini||'n/a')+'</b> &middot; Agreement '+(r.agreement_score==null?'–':r.agreement_score+'%')+' &middot; '+esc(r.interval)+'</p>';
+ h+='<p class="warn">Current mode: combined analysis (rule engine + Gemini AI). This is not the standalone mathematics-only engine. Rule engine: <b>'+esc(r.rule||'–')+'</b> &middot; Gemini: <b>'+esc(r.gemini||'n/a')+'</b> &middot; Agreement '+(r.agreement_score==null?'–':r.agreement_score+'%')+' &middot; '+esc(r.interval)+'</p>';
  if(r.ai_error)h+='<div class="demo">AI engine unavailable ('+esc(r.ai_error)+'). Only the rule engine was used, so the result is WAIT by design.</div>';
  if(d==='LONG'||d==='SHORT')h+='<div class="kv">'+k('Entry',fp(r.entry))+k('Stop-loss',fp(r.stop_loss))+k('TP1',fp(r.tp1))+k('TP2',fp(r.tp2))+k('TP3',fp(r.tp3))+k('Risk : Reward','1 : '+(r.risk_reward||'–'))+k('Leverage cap',(r.leverage||'–')+'x')+k('Valid for',ago2(r.expires_at))+'</div><p class="warn">Entry is the price at the last closed candle. If the live price has moved far from it, the setup may no longer be valid.</p>';
  else h+='<div class="demo" style="background:#EEF2F9;color:#33415C">No trade setup right now. WAIT means the evidence is mixed or the risk:reward is poor. Not entering is a valid decision.</div>';
