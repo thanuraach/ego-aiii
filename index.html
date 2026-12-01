@@ -99,6 +99,7 @@ header{position:fixed;left:210px;right:0;top:0}main{padding-top:104px}}
 </div></header>
 <main><div class="wrap" id="app"></div></main>
 <nav id="nav"></nav>
+<script src="./ema-pullback-engine.js" defer></script>
 <script>
 const T={
 en:{home:'Home',markets:'Markets',news:'Macro News',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO MODE: sample data only. These are not live signals or real paper trades.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
@@ -195,7 +196,27 @@ function vChat(){return '<div class="card"><h2>'+t('chat')+'</h2><p class="warn"
 
 function vTools(){
  const L=[['tTrade','trade','live'],['tChat','chat','needs'],['tSmart','chat','needs'],['tCode','tools','needs'],['tImg','tools','nb'],['tDoc','tools','nb']];
- return '<div class="card"><h2>'+t('tl')+'</h2>'+L.map(x=>'<div class="li"><div class="tool"><i>'+ico(x[1])+'</i><b>'+t(x[0])+'</b></div><span class="st '+x[2]+'">'+t(x[2]==='nb'?'nb':x[2])+'</span></div>').join('')+'</div>'}
+ return '<div class="card"><h2>'+t('tl')+'</h2>'+L.map(x=>'<div class="li"><div class="tool"><i>'+ico(x[1])+'</i><b>'+t(x[0])+'</b></div><span class="st '+x[2]+'">'+t(x[2]==='nb'?'nb':x[2])+'</span></div>').join('')+'</div>'+
+ '<div class="card"><h2>9/20 EMA Pullback · Independent Preview</h2><p class="warn">Separate read-only strategy. Existing eight Mathematics engines are unchanged. Uses Binance closed candles only. No signal write, paper trade, or real order.</p>'+
+ '<label for="emaSymbol">Binance USDT-M symbol</label><input id="emaSymbol" value="BTCUSDT" autocapitalize="characters" autocorrect="off">'+
+ '<label for="emaInterval">Timeframe</label><select id="emaInterval" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option></select>'+
+ '<div class="row"><button class="btn" id="emaRunBtn" onclick="runEmaPreview()">Analyze EMA setup</button><span class="chip">5x leverage cap · 2R preview</span></div><div id="emaPreviewStatus" class="warn" aria-live="polite">Ready · analysis runs only when you tap the button.</div><div id="emaPreviewResult"></div></div>';
+}
+async function runEmaPreview(){
+ const btn=$('#emaRunBtn'),status=$('#emaPreviewStatus'),out=$('#emaPreviewResult');
+ const symbol=($('#emaSymbol')?.value||'BTCUSDT').trim().toUpperCase(),interval=$('#emaInterval')?.value||'15m';
+ if(!/^[A-Z0-9]{3,25}USDT$/.test(symbol)){status.textContent='Enter a valid symbol such as BTCUSDT.';return}
+ if(typeof window.EgoEmaPullback?.analyze!=='function'){status.textContent='EMA engine file did not load. Refresh and try again.';return}
+ btn.disabled=true;status.textContent='Loading Binance closed candles and checking six conditions…';out.innerHTML='';
+ try{
+  const r=await window.EgoEmaPullback.analyze(symbol,interval),s=r.setup;
+  status.textContent=r.engine+' v'+r.version+' · '+r.symbol+' · '+r.interval+' · '+r.decision;
+  const rows=['crossover','slope','separation','pullback','rejection','breakout'].map(k=>'<div class="li"><span>'+k+'</span><b>'+(s?.checks?.[k]?'PASS':(s?.checks?.[k]===false?'NOT MET':'—'))+'</b></div>').join('');
+  const levels=s&&s.valid?'<div class="stats"><div class="stat"><b>'+fp(s.entry)+'</b><span>Entry</span></div><div class="stat"><b>'+fp(s.stopLoss)+'</b><span>Stop loss</span></div><div class="stat"><b>'+fp(s.takeProfit)+'</b><span>Take profit (2R)</span></div></div>':'';
+  out.innerHTML='<div class="li"><b>Decision</b>'+pill(r.decision)+'</div>'+levels+rows+'<p class="warn">'+esc(s?.reason||'No valid setup. WAIT.')+'</p><p class="warn">Last closed candle: '+esc(r.diagnostics.lastClosedCandle)+' · '+r.diagnostics.candles+' candles checked. Read-only preview; no trade or signal was created.</p>';
+ }catch(e){status.textContent='Analysis failed: '+String(e.message||e)}
+ finally{btn.disabled=false}
+}
 function vSet(){
  const c=S.cfg;
  return '<div class="card"><h2>'+t('settings')+'</h2><label>'+t('url')+'</label><input type="url" id="cu" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||'')+'"><label>'+t('anon')+'</label><input type="password" id="ca" value="'+esc(c.anon||'')+'"><label>'+t('pin')+'</label><input type="password" id="cp" value="'+esc(c.pin||'')+'"><p class="warn">AI Chat: Not connected — the Supabase ai-chat Edge Function is not deployed.</p><div class="row"><button class="btn" onclick="saveCfg()">'+t('save')+'</button><button class="btn o" onclick="saveCfg(true)">'+t('test')+'</button></div><p class="warn" id="cs"></p></div>'}
