@@ -101,6 +101,18 @@ const T={
 en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO: sample data, not real. Add your connection in Settings.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
 };
 const IC={markets:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',trade:'<path d="M3 17l5-5 4 4 8-9M15 7h5v5"/>',chat:'<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.500A8 8 0 1 1 21 12z"/>',tools:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+let BINANCE_OFFSET_MS=0,BINANCE_TIME_SYNCED=false,BINANCE_SYNC_TIMER=null;
+const binanceNowMs=()=>Date.now()+BINANCE_OFFSET_MS;
+async function syncBinanceTime(){
+ const sent=Date.now();
+ try{
+  const r=await fetch('https://fapi.binance.com/fapi/v1/time',{cache:'no-store'});
+  if(!r.ok)throw new Error('Binance time HTTP '+r.status);
+  const j=await r.json(),received=Date.now(),server=Number(j.serverTime);
+  if(!Number.isFinite(server))throw new Error('Invalid Binance serverTime');
+  BINANCE_OFFSET_MS=server-((sent+received)/2);BINANCE_TIME_SYNCED=true;updLive();
+ }catch(e){if(Date.now()-sent>120000)BINANCE_TIME_SYNCED=false;updLive()}
+}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,d){try{const v=localStorage.getItem('ego_'+k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -111,11 +123,11 @@ if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedC
 const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
-const ago=i=>{if(!i)return'–';const m=Math.round((Date.now()-new Date(i))/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
-const ago2=i=>{if(!i)return'–';const m=Math.round((new Date(i)-Date.now())/60000);return m<=0?'expired':m+' min'};
-const dt=i=>{if(!i)return'–';const d=new Date(i);return isNaN(d)?'–':d.toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};
+const ago=i=>{if(!i)return'–';const m=Math.round((binanceNowMs()-new Date(i).getTime())/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
+const ago2=i=>{if(!i)return'–';const m=Math.round((new Date(i).getTime()-binanceNowMs())/60000);return m<=0?'expired':m+' min'};
+const dt=i=>{if(!i)return'–';const d=new Date(i);return isNaN(d)?'–':d.toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' SLT'};
 const dur=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);return !isFinite(m)?'–':m<60?m+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' d'};
-const now=Date.now();
+const now=binanceNowMs();
 const DEMO={status:{automation_enabled:true,last_scan:new Date(now-12*6e4).toISOString()},
 scan:[{symbol:'SAMPLE1USDT',rule_decision:'SHORT',short_score:5,long_score:0,adx:25,price:0.2171,change_pct_24h:-3.4},{symbol:'SAMPLE2USDT',rule_decision:'SHORT',short_score:4,long_score:1,adx:22,price:1.083,change_pct_24h:-2.1},{symbol:'SAMPLE3USDT',rule_decision:'WAIT',short_score:2,long_score:2,adx:14,price:64.2,change_pct_24h:0.4}],
 signals:[{symbol:'SAMPLE1USDT',direction:'SHORT',combined_decision:'SHORT',rule_decision:'SHORT',gemini_decision:'SHORT',entry:0.2171,stop_loss:0.22257,tp2:0.2061,risk_reward:2,disagreement:false,agreement_score:100,expires_at:new Date(now+40*6e4).toISOString()},{symbol:'SAMPLE2USDT',direction:'WAIT',combined_decision:'WAIT',rule_decision:'SHORT',gemini_decision:'WAIT',disagreement:true,agreement_score:50,expires_at:new Date(now-10*6e4).toISOString()}],
@@ -143,7 +155,7 @@ function setAccount(value){
 }
 function vHome(){
  const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai&&d.math;
- let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip">Asia/Colombo</span><span class="chip">Paper only</span></div></section>'+banner();
+ let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+banner();
  if(S.loading&&!d)return h+sk();
  if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">Connect Supabase URL, public API key and Dashboard PIN in Settings. Demo values are not live account data.</p></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
  const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
@@ -170,7 +182,7 @@ function vTrade(){
  const P=(d&&d.paper)||{},O=P.open_trades||[],C=P.closed_trades||[];
  h+='<div class="card"><h2>Open paper trades</h2>'+(O.length?O.map(x=>'<div class="li" style="align-items:flex-start"><div><b>'+esc(x.symbol)+'</b><small>Entry '+fp(x.entry)+' · SL '+fp(x.stop_loss)+' · TP2 '+fp(x.tp2)+'</small><small>Opened '+dt(x.opened_at)+'</small></div><div style="text-align:right">'+pill(x.direction)+'<small style="color:'+(Number(x.unrealized_pnl)>=0?'#0B7A47':'#B4232A')+'">'+(x.unrealized_pnl==null?'–':(x.unrealized_pnl>0?'+':'')+x.unrealized_pnl)+'</small></div></div>').join(''):'<p class="warn">'+t('none')+'</p>')+'</div>';
  h+='<div class="card"><h2>Closed paper trades</h2>'+(C.length?C.map(x=>{const pn=Number(x.pnl);return '<div class="li" style="align-items:flex-start"><div><b>'+esc(x.symbol)+'</b> '+pill(x.direction)+'<small>'+fp(x.entry)+' → '+fp(x.exit_price)+' · '+esc(x.exit_reason||'–')+'</small><small>'+dt(x.opened_at)+' → '+dt(x.closed_at)+' ('+dur(x.opened_at,x.closed_at)+')</small></div><div style="text-align:right"><b style="color:'+(pn>=0?'#0B7A47':'#B4232A')+'">'+(pn>0?'+':'')+pn.toFixed(2)+'</b><small>'+(x.r_multiple==null?'':x.r_multiple+'R')+'</small></div></div>'}).join(''):'<p class="warn">No closed trades yet.</p>')+'</div>';
- h+='<div class="card"><h2>'+t('sig')+'</h2>'+(s.length?s.map(x=>{const dec=x.combined_decision||x.direction;return '<div class="li" style="align-items:flex-start"><div><b>'+esc(x.symbol)+'</b> '+(x.disagreement?'<span class="pill tag">'+t('dis')+'</span>':'')+'<small>Rule '+esc(x.rule_decision||'–')+' · Gemini '+esc(x.gemini_decision||'–')+' · '+t('agree')+' '+(x.agreement_score==null?'–':x.agreement_score+'%')+'</small>'+(dec==='LONG'||dec==='SHORT'?'<small>'+t('entry')+' '+fp(x.entry)+' · '+t('sl')+' '+fp(x.stop_loss)+' · TP2 '+fp(x.tp2)+' · R:R '+(x.risk_reward||'–')+'</small>':'')+'<small>'+t('exp')+': '+ago2(x.expires_at)+'</small><small>Created '+dt(x.created_at)+'</small></div>'+pill(dec)+'</div>'}).join(''):'<p class="warn">'+t('none')+'</p>')+'</div><p class="warn">'+t('warn')+'</p>';
+ h+='<div class="card"><h2>'+t('sig')+'</h2>'+(s.length?s.map(x=>{const dec=x.combined_decision||x.direction;return '<div class="li" style="align-items:flex-start"><div><b>'+esc(x.symbol)+'</b> '+(x.disagreement?'<span class="pill tag">'+t('dis')+'</span>':'')+'<small>Rule '+esc(x.rule_decision||'–')+' · Gemini '+esc(x.gemini_decision||'–')+' · '+t('agree')+' '+(x.agreement_score==null?'–':x.agreement_score+'%')+'</small>'+(dec==='LONG'||dec==='SHORT'?'<small>'+t('entry')+' '+fp(x.entry)+' · '+t('sl')+' '+fp(x.stop_loss)+' · TP2 '+fp(x.tp2)+' · R:R '+(x.risk_reward||'–')+'</small>':'')+'<small>'+t('exp')+': '+dt(x.expires_at)+' ('+ago2(x.expires_at)+')</small><small>Created '+dt(x.created_at)+'</small></div>'+pill(dec)+'</div>'}).join(''):'<p class="warn">'+t('none')+'</p>')+'</div><p class="warn">'+t('warn')+'</p>';
  return h}
 function vChat(){
  const m=S.chat.map(x=>'<div class="b '+x.r+'">'+esc(x.m)+'</div>').join('')+(S.typing?'<div class="b a ty"><span></span><span></span><span></span></div>':'');
@@ -291,6 +303,7 @@ function stopPoll(){if(L.poll){clearInterval(L.poll);L.poll=null}}
 async function loadUniverse(){if(L.allowed.size&&Date.now()-L.universeAt<21600000)return;const r=await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo');if(!r.ok)throw new Error('Binance exchangeInfo HTTP '+r.status);const j=await r.json();const a=(j.symbols||[]).filter(x=>x.quoteAsset==='USDT'&&x.contractType==='PERPETUAL'&&x.status==='TRADING'&&x.underlyingType==='COIN'&&String(x.symbol).endsWith('USDT'));if(!a.length)throw new Error('No active crypto USDT perpetual contracts returned');L.allowed=new Set(a.map(x=>x.symbol));L.universeAt=Date.now()}
 function startPoll(){if(L.poll)return;const go=async()=>{try{await loadUniverse();const r=await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');if(!r.ok)throw new Error('Binance ticker HTTP '+r.status);const a=await r.json();for(const x of a)put(x.symbol,+x.lastPrice,+x.openPrice,+x.quoteVolume);L.ts=Date.now();L.st='live'}catch(e){L.st='error'}};go();L.poll=setInterval(go,5000)}
 async function startLive(){
+ if(!BINANCE_SYNC_TIMER){syncBinanceTime();BINANCE_SYNC_TIMER=setInterval(syncBinanceTime,60000)}
  try{
   await loadUniverse();
   const ws=new WebSocket('wss://fstream.binance.com/ws/!miniTicker@arr');
@@ -305,8 +318,9 @@ setInterval(()=>{if(L.ts&&Date.now()-L.ts>15000){L.st='reconnecting';startPoll()
 function vMarkets(){return '<div class="card"><h2>'+t('markets')+' <span id="lst" class="chip" style="font-size:13px;padding:4px 10px"></span></h2><input type="text" id="mq" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="'+esc(t('mSearch'))+'" oninput="S.mq=this.value;updLive()" value="'+esc(S.mq||'')+'"><div class="q"><button class="'+(S.mt!=='all'?'a':'')+'" onclick="setMt(\'top\')">Top 100</button><button class="'+(S.mt==='all'?'a':'')+'" onclick="setMt(\'all\')">All coins</button></div><div id="mlist"></div><p class="warn" id="msrc"></p><p class="warn">'+t('mNote')+'</p></div>'}
 const pc=x=>'<small style="color:'+(x.chg>=0?'#0B7A47':'#B4232A')+'">'+(x.chg>=0?'+':'')+x.chg.toFixed(2)+'%</small>';
 function updLive(){
- const ck=$('#clk');if(ck)ck.textContent=new Date().toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
- const st=$('#lst');if(st)st.innerHTML='<i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?t('mLive'):L.st==='error'?t('mErr'):t('mConn'))+(L.ts?' · '+new Date(L.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'}):'');
+ const ck=$('#clk');if(ck)ck.textContent=new Date(binanceNowMs()).toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+ const cks=$('#clock-sync');if(cks)cks.textContent=BINANCE_TIME_SYNCED?'Binance server time synced':'Binance time sync unavailable';
+ const st=$('#lst');if(st)st.innerHTML='<i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?t('mLive'):L.st==='error'?t('mErr'):t('mConn'))+(L.ts?' · '+new Date(L.ts+BINANCE_OFFSET_MS).toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'}):'');
  const ms=$('#msrc');if(ms)ms.textContent=S.mt==='all'?'All active Binance USDT-M crypto perpetuals (COIN underlying), sorted by 24h quote volume.':'Top 100 active Binance USDT-M crypto coins ranked by 24h quote volume. Times use Asia/Colombo.';
  const sp=$('#strip');if(sp)sp.innerHTML=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT'].map(s=>{const x=L.map[s];return '<span class="chip" onclick="openAn(\''+s+'\')"><b>'+s.replace('USDT','')+'</b> '+(x?'<span class="px '+(x.d>0?'up':x.d<0?'dn':'')+'">'+fp(x.p)+'</span> '+pc(x):'…')+'</span>'}).join('');
  const shp=$('#shp');if(shp&&S.an){const x=L.map[S.an.sym];shp.innerHTML=x?fp(x.p)+' '+pc(x):''}
