@@ -20,7 +20,7 @@ function decodeXml(value: string): string {
 }
 
 function tag(block: string, name: string): string {
-  const re = new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i");
+  const re = new RegExp("<" + name + "(?:\s[^>]*)?>([\s\S]*?)</" + name + ">", "i");
   return decodeXml(block.match(re)?.[1] ?? "");
 }
 
@@ -74,7 +74,7 @@ async function readFeed(feed: Feed) {
   if (!response.ok) throw new Error(feed.key + "_http_" + response.status);
   const xml = await response.text();
   if (xml.length > 1_500_000) throw new Error(feed.key + "_feed_too_large");
-  const blocks = xml.match(/<item(?:\\s[^>]*)?>[\\s\\S]*?<\\/item>/gi) ?? [];
+  const blocks = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
   const entries = blocks.slice(0, 12).map(block => {
     const title = tag(block, "title");
     const link = tag(block, "link") || (block.match(/<link[^>]*href=["']([^"']+)/i)?.[1] ?? "");
