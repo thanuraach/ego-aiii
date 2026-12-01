@@ -18,8 +18,6 @@ export function buildMathSignalRow(input: MathSignalRowInput) {
   }
   const entry = levels?.entry ?? null;
   const stop = levels?.stopLoss ?? null;
-  const takeProfit = levels?.takeProfit ?? null;
-  const sign = direction === "LONG" ? 1 : direction === "SHORT" ? -1 : 0;
   // The Mathematics engine calculates one validated target. Store it as TP1;
   // do not duplicate the same price into TP2/TP3.
   const tp1 = levels ? levels.takeProfit : null;
