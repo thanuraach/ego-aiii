@@ -1,4 +1,4 @@
-import { assertEquals, assert } from "jsr:@std/assert";
+import { assertEquals, assert, assertThrows } from "jsr:@std/assert";
 import type { MathResult } from "../_shared/math-engine.ts";
 import { buildMathSignalRow } from "../math-signal-producer-v1-draft/signal-row.ts";
 
@@ -43,15 +43,10 @@ Deno.test("MSP-02 SHORT signal maps protective levels in the correct direction",
   assert(row.tp1 < row.entry && row.tp2 <= row.tp1);
 });
 
-Deno.test("MSP-03 WAIT signal never invents entry or take-profit levels", () => {
-  const row = buildMathSignalRow({
+Deno.test("MSP-03 WAIT decision cannot be persisted as a Mathematics signal", () => {
+  assertThrows(() => buildMathSignalRow({
     symbol: "SOLUSDT", timeframe: "4h", price: 100,
     sourceCandleTime: "2026-12-01T00:00:00Z", expiresAt: "2026-12-01T08:00:00Z",
     mathematics: result("WAIT", null),
-  });
-  assertEquals(row.direction, "WAIT");
-  assertEquals(row.entry, null);
-  assertEquals(row.stop_loss, null);
-  assertEquals(row.tp1, null);
-  assertEquals(row.tp2, null);
+  }), Error, "WAIT is not a persistable Mathematics signal");
 });
