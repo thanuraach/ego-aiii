@@ -6,6 +6,7 @@ on:
       - dashboard-fixes-draft
     paths:
       - ".github/workflows/deno-math-tests.yml"
+      - "index.html"
       - "supabase/functions/_shared/math-engine.ts"
       - "supabase/functions/combine-signal-v17-draft/**"
       - "supabase/functions/paper-trade-v12-draft/**"
@@ -40,6 +41,11 @@ jobs:
 
       - name: Show Deno version
         run: deno --version
+
+      - name: Parse dashboard inline JavaScript
+        run: |
+          node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const match=html.match(/<script>([\\s\\S]*?)<\\/script>/); if(!match) throw new Error('Inline script not found'); fs.writeFileSync('/tmp/ego-dashboard.js',match[1]);"
+          node --check /tmp/ego-dashboard.js
 
       - name: Type-check draft combine-signal v17 entrypoint
         run: deno check supabase/functions/combine-signal-v17-draft/index.ts
