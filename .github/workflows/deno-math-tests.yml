@@ -11,6 +11,7 @@ on:
       - "supabase/functions/paper-trade-v12-draft/**"
       - "supabase/functions/paper-trade-v12-draft/SCHEMA_PLAN.sql"
       - "supabase/functions/auto-cycle-v12-draft/**"
+      - "supabase/functions/paper-account-cycle-v1-draft/**"
       - "supabase/functions/dashboard-data-v11-draft/**"
       - "supabase/functions/tests/**"
 
@@ -49,6 +50,9 @@ jobs:
 
       - name: Type-check authenticated auto-cycle v12 draft
         run: deno check supabase/functions/auto-cycle-v12-draft/index.ts
+
+      - name: Type-check dedicated AI/Mathematics paper-account worker draft
+        run: deno check supabase/functions/paper-account-cycle-v1-draft/index.ts
 
       - name: Run all mathematics, preview, authorization, account-scope and atomic-close tests
         run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts supabase/functions/tests/paper-trade-auth-test.ts supabase/functions/tests/paper-trade-account-scope-test.ts supabase/functions/tests/paper-trade-atomic-close-test.ts supabase/functions/tests/dashboard-data-account-scope-test.ts supabase/functions/tests/paper-automation-gate-test.ts
