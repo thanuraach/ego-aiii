@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authorizePaperTradeRequest } from "./authorization.ts";
-import { normalizePaperAccountId, paperAccountConfig, signalDirection } from "./account-scope.ts";
+import { normalizePaperAccountId, paperAccountConfig, signalDirection, paperAutomationEnabled } from "./account-scope.ts";
 import { closePaperTradeAtomically } from "./atomic-close.ts";
 
 const FEE = 0.0005, SLIP = 0.0005, MAX_HOLD_MS = 24 * 60 * 60 * 1000;
@@ -24,7 +24,7 @@ async function openTrades(db: any, accountId: number, config: ReturnType<typeof 
   ]);
   if (settingsError) throw new Error(settingsError.message);
   if (accountError || !account || account.account_type !== config.type) throw new Error("Paper account is not provisioned or account type mismatch");
-  if (accountId !== 1 && !settings) return { opened: [], skipped: [], blocked: "Account-specific risk settings are missing" };
+  if (accountId !== 1 && !settings) return { opened: [], skipped: [], blocked: "Account-specific risk settings are missing" };\n  if (!paperAutomationEnabled(settings)) return { opened: [], skipped: [], blocked: "Automation is disabled for this account" };
 
   const riskPct = Number(settings?.risk_per_trade_pct ?? 1);
   const maxDaily = Number(settings?.max_daily_loss_pct ?? 3);
