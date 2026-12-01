@@ -144,12 +144,12 @@ language sql
 stable
 security invoker
 set search_path = public, vault, pg_temp
-as $
+as $$
   select decrypted_secret
   from vault.decrypted_secrets
   where name = 'ego_paper_trade_secret'
   limit 1;
-$;
+$$;
 
 revoke all on function public.get_ego_paper_trade_secret() from public, anon, authenticated;
 grant execute on function public.get_ego_paper_trade_secret() to service_role;
