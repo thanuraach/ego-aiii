@@ -38,5 +38,8 @@ jobs:
       - name: Show Deno version
         run: deno --version
 
-      - name: Run mathematics engine, adapter and handler tests
+      - name: Type-check draft combine-signal v17 entrypoint
+        run: deno check supabase/functions/combine-signal-v17-draft/index.ts
+
+      - name: Run mathematics engine, adapter, handler and route tests
         run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts
