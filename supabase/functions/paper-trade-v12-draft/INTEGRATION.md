@@ -9,6 +9,7 @@ Status: isolated GitHub draft only. No Supabase SQL, Edge Function deployment, C
 - If `account_id` is omitted, the existing cron body `{"action":"update"}` continues to target account 1.
 - Account 1 = LEGACY, account 2 = AI, account 3 = MATHEMATICAL. The mapping is allow-listed. New-account opening is fail-closed unless its own `automation_enabled` setting is explicitly true.
 - All trade reads, daily P&L, open-position limits, used-signal checks, report queries and closes are scoped to the requested account.
+- `paper-account-cycle-v1-draft` accepts only account 2 (AI) or 3 (Mathematical), updates existing positions, then attempts new paper opens. It cannot target legacy account 1.
 - AI reads `signals.combined_decision`; Mathematics reads only `math_signals.direction`. The Mathematics account must not consume AI-combined signals or a rule-only fallback.
 - Closing calls `close_paper_trade_atomic`: a conditional OPEN-to-CLOSED update and account equity increment execute inside one database transaction. A second close returns false and cannot apply P&L twice.
 - SQL plan adds uniqueness for `(account_id, signal_id)` and one OPEN symbol per account to stop concurrent duplicate opens.
@@ -18,7 +19,7 @@ Status: isolated GitHub draft only. No Supabase SQL, Edge Function deployment, C
 
 See `SCHEMA_PLAN.sql`. It is a draft SQL plan, not a migration and has not been run. It checks whether account ids 2 and 3 are already occupied, preserves the existing account 1 and its old trade rows, adds `account_id` with legacy default 1, and defines the atomic close RPC.
 
-The Mathematics Engine preview is currently read-only and does not yet populate `math_signals`. Therefore account 3 must remain inactive until a separate, tested signal producer is implemented. Do not enable its scheduler yet.
+The Mathematics Engine preview is currently read-only and does not yet populate `math_signals`. Therefore account 3 must remain inactive until a separate, tested signal producer is implemented. Do not enable its scheduler yet. Account 2 currently reads the existing `signals.combined_decision` output (AI + rules combined), not a provider-pure Claude-only stream.
 
 ## Authentication rollout — do not change the order
 
@@ -28,7 +29,7 @@ The Mathematics Engine preview is currently read-only and does not yet populate 
 4. Test both guarded draft endpoints and the internal `auto-cycle` → `paper-trade` call; confirm the scheduled request can authenticate before switching either active function.
 5. Deploy `paper-trade-v12-draft` and `auto-cycle-v12-draft` only after steps 1–4; retain `verify_jwt=true` on both.
 6. Verify the five-minute cron continues succeeding. Keep the existing cron active throughout the transition and prepare a tested rollback.
-7. Only enable AI/Math account schedules after the dashboard-data endpoint is account-scoped and each strategy's signal producer has passed tests.
+7. Deploy `paper-account-cycle-v1-draft` only after the account-scoped dashboard and both signal producers are ready. Only then add separate schedules for account 2 and account 3. Keep account 3 disabled until `math_signals` has a verified producer.
 
 Do not deploy the guard before the cron and Edge Function secrets are configured. That would stop the current paper updater.
 
