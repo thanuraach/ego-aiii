@@ -40,7 +40,7 @@ Deno.serve(async (request) => {
       db.from("scan_results").select("*").eq("timeframe", interval).order("quote_volume_24h", { ascending: false }).limit(60),
       db.from(config.signalTable).select("*").order("created_at", { ascending: false }).limit(30),
       db.from("paper_trades").select("*").eq("account_id", accountId).eq("status", "OPEN").order("opened_at", { ascending: false }),
-      db.from("paper_trades").select("*").eq("account_id", accountId).eq("status", "CLOSED").order("closed_at", { ascending: false }).limit(20),
+      db.from("paper_trades").select("*").eq("account_id", accountId).eq("status", "CLOSED").order("closed_at", { ascending: false }).limit(100),
       db.from("paper_trades").select("pnl,r_multiple").eq("account_id", accountId).eq("status", "CLOSED").limit(1000),
       db.from("paper_accounts").select("*").eq("id", accountId).maybeSingle(),
       settingsRequest,
