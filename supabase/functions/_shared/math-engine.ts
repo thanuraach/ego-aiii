@@ -29,7 +29,7 @@ function emptyResult(input: MathInput, missing: string[]): MathResult {
     reasons:["Insufficient or invalid input; conservative WAIT."] };
 }
 function lossPenalty(losses: LossRecord[], direction: "LONG"|"SHORT", tags: string[]): number {
-  const sample=losses.slice(0,100);
+  const sample=losses.slice(0,100).filter(x=>Array.isArray(x.reason_tags) && x.reason_tags.length>0);
   if(sample.length<5 || !tags.length) return 0;
   const matching=sample.filter(x=>(x.reason_tags??[]).some(t=>tags.includes(t))).length;
   const directional=sample.filter(x=>x.direction===direction && (x.reason_tags??[]).some(t=>tags.includes(t))).length;
@@ -92,7 +92,9 @@ export function evaluateMathematics(input: MathInput): MathResult {
   S.riskReward=shortRR>=minRR?10:shortRR>=minRR*.8?5:0;
   // 8 Learning (10): only award learning credit when a usable loss sample exists and no matching pattern penalty applies.
   const losses=(input.last100Losses??[]).slice(0,100);
-  const lossSamples=losses.length, learning=lossSamples>=5&&tags.length>0;
+  const lossSamples=losses.length;
+  const taggedLossSamples=losses.filter(x=>Array.isArray(x.reason_tags)&&x.reason_tags.length>0).length;
+  const learning=taggedLossSamples>=5&&tags.length>0;
   L.lossLearning=learning?10-lossPenalty(losses,"LONG",tags):0;
   S.lossLearning=learning?10-lossPenalty(losses,"SHORT",tags):0;
   if(lossSamples<100) reasons.push("Loss-learning sample contains "+lossSamples+" losses; fewer than 100 are available.");
