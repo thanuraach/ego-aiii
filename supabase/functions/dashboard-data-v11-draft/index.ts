@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { normalizePaperAccountId, paperAccountConfig } from "../paper-trade-v12-draft/account-scope.ts";
+import { normalizePaperAccountId, paperAccountConfig } from "./account-scope.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
