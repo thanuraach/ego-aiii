@@ -13,7 +13,10 @@ export function buildMathSignalRow(input: MathSignalRowInput) {
   const result = input.mathematics;
   const direction = result.decision;
   const levels = result.levels;
-  if ((direction === "LONG" || direction === "SHORT") && !levels) {
+  if (direction !== "LONG" && direction !== "SHORT") {
+    throw new Error("WAIT is not a persistable Mathematics signal");
+  }
+  if (!levels) {
     throw new Error("Directional Mathematics decision is missing protective levels");
   }
   const entry = levels?.entry ?? null;
