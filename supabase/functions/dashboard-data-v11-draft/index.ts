@@ -15,6 +15,38 @@ function safeEqual(a: string, b: string) {
   return diff === 0;
 }
 
+async function loadAllClosedTradeStats(db: any, accountId: number) {
+  const pageSize = 1000;
+  let offset = 0, count = 0, wins = 0, totalPnl = 0, totalR = 0, rCount = 0;
+  while (true) {
+    const { data, error } = await db.from("paper_trades")
+      .select("id,pnl,r_multiple,closed_at")
+      .eq("account_id", accountId).eq("status", "CLOSED")
+      .order("closed_at", { ascending: false }).order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    for (const trade of rows) {
+      const pnl = Number(trade.pnl ?? 0);
+      count++;
+      if (pnl > 0) wins++;
+      totalPnl += Number.isFinite(pnl) ? pnl : 0;
+      if (trade.r_multiple !== null && trade.r_multiple !== undefined) {
+        const r = Number(trade.r_multiple);
+        if (Number.isFinite(r)) { totalR += r; rCount++; }
+      }
+    }
+    if (rows.length < pageSize) break;
+    offset += rows.length;
+  }
+  return {
+    closed_count: count,
+    win_rate_pct: count ? Number((100 * wins / count).toFixed(1)) : null,
+    total_pnl: Number(totalPnl.toFixed(4)),
+    avg_r: rCount ? Number((totalR / rCount).toFixed(2)) : null,
+  };
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -36,16 +68,16 @@ Deno.serve(async (request) => {
       ? db.from("risk_settings").select("*").eq("id", 1).maybeSingle()
       : db.from("paper_account_settings").select("*").eq("account_id", accountId).maybeSingle();
 
-    const [scan, signals, open, closed, closedAll, account, settings] = await Promise.all([
+    const [scan, signals, open, closed, account, settings, closedStats] = await Promise.all([
       db.from("scan_results").select("*").eq("timeframe", interval).order("quote_volume_24h", { ascending: false }).limit(60),
       db.from(config.signalTable).select("*").order("created_at", { ascending: false }).limit(30),
       db.from("paper_trades").select("*").eq("account_id", accountId).eq("status", "OPEN").order("opened_at", { ascending: false }),
       db.from("paper_trades").select("*").eq("account_id", accountId).eq("status", "CLOSED").order("closed_at", { ascending: false }).limit(100),
-      db.from("paper_trades").select("pnl,r_multiple").eq("account_id", accountId).eq("status", "CLOSED").limit(1000),
       db.from("paper_accounts").select("*").eq("id", accountId).maybeSingle(),
       settingsRequest,
+      loadAllClosedTradeStats(db, accountId),
     ]);
-    for (const result of [scan, signals, open, closed, closedAll, account, settings]) {
+    for (const result of [scan, signals, open, closed, account, settings]) {
       if (result.error) throw new Error(result.error.message);
     }
     if (!account.data || account.data.account_type !== config.type) throw new Error("Paper account not provisioned or type mismatch");
@@ -70,10 +102,6 @@ Deno.serve(async (request) => {
       return { ...trade, price, unrealized_pnl: unrealized === null ? null : Number(unrealized.toFixed(4)) };
     });
 
-    const history = closedAll.data ?? [];
-    const wins = history.filter((trade: any) => Number(trade.pnl) > 0).length;
-    const totalPnl = history.reduce((sum: number, trade: any) => sum + Number(trade.pnl ?? 0), 0);
-    const avgR = history.length ? history.reduce((sum: number, trade: any) => sum + Number(trade.r_multiple ?? 0), 0) / history.length : null;
     const start = Number(account.data.start_equity ?? 0), equity = Number(account.data.equity ?? 0);
     const lastScan = (scan.data ?? []).reduce((latest: string | null, row: any) =>
       !latest || row.scanned_at > latest ? row.scanned_at : latest, null);
@@ -92,11 +120,11 @@ Deno.serve(async (request) => {
         start_equity: start, equity,
         return_pct: start ? Number(((equity / start - 1) * 100).toFixed(2)) : null,
         open_trades: openTrades, closed_trades: closed.data ?? [],
-        closed_count: history.length,
-        win_rate_pct: history.length ? Number((100 * wins / history.length).toFixed(1)) : null,
-        total_pnl: Number(totalPnl.toFixed(4)),
-        avg_r: avgR === null ? null : Number(avgR.toFixed(2)),
-        warning: history.length < 30 ? "Fewer than 30 closed trades: results are NOT statistically meaningful." : null,
+        closed_count: closedStats.closed_count,
+        win_rate_pct: closedStats.win_rate_pct,
+        total_pnl: closedStats.total_pnl,
+        avg_r: closedStats.avg_r,
+        warning: closedStats.closed_count < 30 ? "Fewer than 30 closed trades: results are NOT statistically meaningful." : null,
       },
     });
   } catch (error) {
