@@ -31,7 +31,7 @@ Deno.serve(async (request) => {
     // never calls Gemini or any other paid AI provider.
     const refresh: Array<{ timeframe: string; ok: boolean; reason?: string }> = [];
     for (const tf of REFRESH_TIMEFRAMES) {
-      const candles = await fetch(`${url.replace(/\\/+$/, "")}/functions/v1/fetch-candles`, {
+      const candles = await fetch(`${url.replace(/\/+$/, "")}/functions/v1/fetch-candles`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}`, apikey: key },
         body: JSON.stringify({ symbol, interval: tf, limit: 300 }),
@@ -43,7 +43,7 @@ Deno.serve(async (request) => {
         if (tf === timeframe) return json({ ok: true, created: false, decision: "WAIT", refresh, reason: "Primary candle refresh failed", signals_created: 0, paper_trades_created: 0, real_orders_placed: 0 });
         continue;
       }
-      const indicators = await fetch(`${url.replace(/\\/+$/, "")}/functions/v1/calc-indicators-`, {
+      const indicators = await fetch(`${url.replace(/\/+$/, "")}/functions/v1/calc-indicators-`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}`, apikey: key },
         body: JSON.stringify({ symbol, interval: tf }),
