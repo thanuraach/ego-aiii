@@ -98,7 +98,7 @@ header{position:fixed;left:210px;right:0;top:0}main{padding-top:104px}}
 <nav id="nav"></nav>
 <script>
 const T={
-en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO: sample data, not real. Add your connection in Settings.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
+en:{home:'Home',trade:'Trading',chat:'Chat',tools:'Tools',settings:'Settings',tag:'Calm, careful market intelligence',hello:'Welcome to Ego AIII',sub:'Your calm, careful market assistant.',aiOn:'Dashboard API connected',aiOff:'Dashboard API not connected',auto:'Automation',on:'On',off:'Off',lastScan:'Last scan',paper:'Paper trading',equity:'Virtual balance',ret:'Return',win:'Win rate',open:'Open paper trades',topShort:'Top SHORT candidates',topLong:'Top LONG candidates',waitN:'coins on WAIT',none:'Nothing right now. WAIT is a valid answer.',sig:'Signal history',entry:'Entry',sl:'Stop-loss',exp:'Expires',dis:'DISAGREEMENT',agree:'Agreement',ph:'Ask Ego AIII anything…',send:'Send',recent:'Recent questions',quick:'Quick starts',q1:'Explain RSI in simple words',q2:'What does DISAGREEMENT mean?',q3:'Explain risk per trade',needChat:'Chat is not connected yet. It needs the ai-chat backend function, which is not deployed.',tl:'AI tools',live:'Live',needs:'Needs backend',nb:'Not built yet',tChat:'AI chat',tSmart:'Smart answers',tImg:'Image generation',tDoc:'Document analysis',tCode:'Code assistant',tTrade:'Trading analysis',url:'Supabase project URL',anon:'Public API key (anon or publishable)',pin:'Dashboard PIN',save:'Save',test:'Test connection',lang:'Language',chatOn:'My ai-chat function is deployed',demo:'DEMO MODE: sample data only. These are not live signals or real paper trades.',warn:'Paper results only. Not financial advice.',err:'Could not load data:',ok:'Connected',saved:'Saved',markets:'Markets',mSearch:'Search coin, e.g. BTC',mLive:'Live from Binance',mConn:'Connecting to Binance…',mErr:'Binance data not reachable on this network',mNote:'Tap any coin to analyze it. Prices stream straight from Binance public data to your phone. No API key is used. Display only, not advice.'}
 };
 const IC={markets:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',trade:'<path d="M3 17l5-5 4 4 8-9M15 7h5v5"/>',chat:'<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.500A8 8 0 1 1 21 12z"/>',tools:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 let BINANCE_OFFSET_MS=0,BINANCE_TIME_SYNCED=false,BINANCE_SYNC_TIMER=null;
@@ -120,7 +120,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
 if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
-const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,chat:ls('chat',[]),typing:false,msg:''};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((binanceNowMs()-new Date(i).getTime())/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -136,7 +136,7 @@ function ico(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</s
 function pill(d){return '<span class="pill '+esc(d||'WAIT')+'">'+esc(d||'WAIT')+'</span>'}
 function cand(rows,key,sc){return rows.length?rows.map(r=>'<div class="li"><div><b>'+esc(r.symbol)+'</b><small>'+sc+' '+r[key]+'/5 · ADX '+Math.round(r.adx)+' · '+fp(r.price)+' · '+(Number(r.change_pct_24h)>0?'+':'')+Number(r.change_pct_24h).toFixed(1)+'%</small></div>'+pill(r.rule_decision)+'</div>').join(''):'<p class="warn">'+t('none')+'</p>'}
 function sk(){return '<div class="sk"></div><div class="sk"></div><div class="sk"></div>'}
-function banner(){return (S.demo?'<div class="demo">'+t('demo')+'</div>':'')+(S.err?'<div class="err">'+t('err')+' '+esc(S.err)+'</div>':'')}
+function banner(){return (S.demoView?'<div class="demo">'+t('demo')+'</div>':'')+(S.err?'<div class="err">'+t('err')+' '+esc(S.err)+'</div>':'')}
 function accountPicker(){
  const options=[
   [1,'Legacy Paper Trading — existing account'],
@@ -157,7 +157,7 @@ function vHome(){
  const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai&&d.math;
  let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+banner();
  if(S.loading&&!d)return h+sk();
- if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">Connect Supabase URL, public API key and Dashboard PIN in Settings. Demo values are not live account data.</p></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
+ if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">No connected AI and Mathematics paper-account data. Sample trades are hidden from the real dashboard. Connect Supabase URL, public API key and Dashboard PIN in Settings.</p><div class="row"><button class="btn o" onclick="toggleDemo()">View separate Demo mode</button></div></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
  const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
  const opened=[...ao.map(x=>({...x,account_label:'AI'})),...mo.map(x=>({...x,account_label:'MATHEMATICS'}))];
  const history=[...ac.map(x=>({...x,account_label:'AI',status:'CLOSED'})),...mc.map(x=>({...x,account_label:'MATHEMATICS',status:'CLOSED'}))].sort((x,y)=>new Date(y.closed_at||0)-new Date(x.closed_at||0));
@@ -176,7 +176,8 @@ function vHome(){
  return h
 }
 function vTrade(){
- const d=S.data;let h=accountPicker()+banner();
+ const d=S.demoView?DEMO:S.data;let h=accountPicker()+banner();
+ if(!S.demoView&&!d)h+='<div class="card"><h2>Paper Trading</h2><p class="warn">No connected paper-trading data. Demo samples are not mixed with real trades.</p><button class="btn o" onclick="toggleDemo()">View separate Demo mode</button></div>';
  if(S.loading&&!d)return h+sk();
  const s=(d&&d.signals)||[];
  const P=(d&&d.paper)||{},O=P.open_trades||[],C=P.closed_trades||[];
@@ -203,6 +204,7 @@ function render(){
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
 function go(k){S.tab=k;render();window.scrollTo(0,0)}
+function toggleDemo(){S.demoView=!S.demoView;if(S.demoView){S.data=DEMO}else if(S.demo){S.data=null}else{S.loading=true;load()}render()}
 async function fetchAccount(id){
  const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data-v11-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));return j
@@ -227,7 +229,8 @@ async function testMathDryRun(){
 }
 async function load(){
  const c=S.cfg;
- if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
+ if(S.demoView){S.data=DEMO;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
+  if(!c.url||!c.anon||!c.pin){S.data=null;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
  S.demo=false;
  try{
   const [ai,math]=await Promise.all([fetchAccount(2),fetchAccount(3)]);
@@ -337,7 +340,7 @@ async function loadCG(){if(CG&&Date.now()-CG.t<36e5)return;try{const r=await fet
 loadCG();setInterval(loadCG,36e5);
 setInterval(updLive,2000);
 render();load();startLive();
-setInterval(()=>{if(!S.demo&&(S.tab==='home'||S.tab==='trade'))load()},60000);
+setInterval(()=>{if(!S.demoView&&!S.demo&&(S.tab==='home'||S.tab==='trade'))load()},60000);
 </script>
 </body>
 </html>
