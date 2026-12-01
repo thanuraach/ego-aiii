@@ -10,6 +10,7 @@ Status: isolated GitHub draft only. No Supabase SQL, Edge Function deployment, C
 - Account 1 = LEGACY, account 2 = AI, account 3 = MATHEMATICAL. The mapping is allow-listed. New-account opening is fail-closed unless its own `automation_enabled` setting is explicitly true.
 - All trade reads, daily P&L, open-position limits, used-signal checks, report queries and closes are scoped to the requested account.
 - `paper-account-cycle-v1-draft` accepts only account 2 (AI) or 3 (Mathematical), updates existing positions, then attempts new paper opens. It cannot target legacy account 1.
+- `math-signal-producer-v1-draft` is AI-independent, evaluates a symbol/timeframe with the Mathematics Engine, and inserts one signal per closed source candle. Repeated runs for the same candle are blocked by a unique key.
 - AI reads `signals.combined_decision`; Mathematics reads only `math_signals.direction`. The Mathematics account must not consume AI-combined signals or a rule-only fallback.
 - Closing calls `close_paper_trade_atomic`: a conditional OPEN-to-CLOSED update and account equity increment execute inside one database transaction. A second close returns false and cannot apply P&L twice.
 - SQL plan adds uniqueness for `(account_id, signal_id)` and one OPEN symbol per account to stop concurrent duplicate opens.
