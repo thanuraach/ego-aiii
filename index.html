@@ -108,7 +108,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
 if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
-const S={lang:'en',tab:'home',cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((Date.now()-new Date(i))/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -125,6 +125,22 @@ function pill(d){return '<span class="pill '+esc(d||'WAIT')+'">'+esc(d||'WAIT')+
 function cand(rows,key,sc){return rows.length?rows.map(r=>'<div class="li"><div><b>'+esc(r.symbol)+'</b><small>'+sc+' '+r[key]+'/5 · ADX '+Math.round(r.adx)+' · '+fp(r.price)+' · '+(Number(r.change_pct_24h)>0?'+':'')+Number(r.change_pct_24h).toFixed(1)+'%</small></div>'+pill(r.rule_decision)+'</div>').join(''):'<p class="warn">'+t('none')+'</p>'}
 function sk(){return '<div class="sk"></div><div class="sk"></div><div class="sk"></div>'}
 function banner(){return (S.demo?'<div class="demo">'+t('demo')+'</div>':'')+(S.err?'<div class="err">'+t('err')+' '+esc(S.err)+'</div>':'')}
+function accountPicker(){
+ const options=[
+  [1,'Legacy Paper Trading — existing account'],
+  [2,'AI Paper Trading — $100 · paused'],
+  [3,'Mathematics Paper Trading — $100 · setup']
+ ];
+ const note=S.accountId===1?'Existing account and trade history are preserved.':
+  S.accountId===2?'Separate $100 AI account. Automation remains OFF until its dedicated worker is enabled.':
+  'Separate $100 Mathematics account. Signal producer is not active yet; no trades will be opened.';
+ return '<div class="card"><label for="accountPick">Paper Trading Account</label><select id="accountPick" onchange="setAccount(this.value)" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit">'+options.map(x=>'<option value="'+x[0]+'" '+(S.accountId===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select><p class="warn">'+note+'</p></div>';
+}
+function setAccount(value){
+ const id=Number(value);
+ if(![1,2,3].includes(id))return;
+ S.accountId=id;S.data=null;S.err=null;S.loading=true;load();
+}
 function vHome(){
  const d=S.data,live=!S.demo&&!S.err&&d;
  let h='<section class="hero"><h1>'+t('hello')+'</h1><p>'+t('sub')+'</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?t('aiOn'):t('aiOff'))+'</span>';
@@ -171,7 +187,7 @@ async function load(){
  const c=S.cfg;
  if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.demo=true;S.err=null;S.loading=false;render();return}
  S.demo=false;
- try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m'})});
+ try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:S.accountId})});
   const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));S.data=j;S.err=null}
  catch(e){S.err=String(e.message||e)}
  S.loading=false;render()}
