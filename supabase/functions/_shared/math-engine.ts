@@ -17,7 +17,8 @@ export interface MathResult {
   scores: { long: number; short: number; max: 100 };
   components: Record<string, { long: number; short: number; max: number; note: string }>;
   levels: null | { entry: number; stopLoss: number; takeProfit: number; riskReward: number; riskDistance: number; rewardDistance: number };
-  dataQuality: { ready: boolean; missing: string[]; lossSamples: number; lossLearningApplied: boolean };\n  riskTags: string[];
+  dataQuality: { ready: boolean; missing: string[]; lossSamples: number; lossLearningApplied: boolean };
+  riskTags: string[];
   reasons: string[];
 }
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
@@ -66,7 +67,12 @@ export function evaluateMathematics(input: MathInput): MathResult {
   S.momentum=(input.rsi14<=50&&input.rsi14>=32?8:0)+(input.macdHist<0?7:0);
   if(input.rsi14>=70) tags.push("overbought");
   if(input.rsi14<=30) tags.push("oversold");
-  if((input.macdHist>0&&input.rsi14<50)||(input.macdHist<0&&input.rsi14>50)) tags.push("momentum_conflict");\n  if(!finite(vr) || vr < 0.8) tags.push("weak_volume_confirmation");\n  if(up !== null && up < 0.75) tags.push("resistance_too_close");\n  if(down !== null && down < 0.75) tags.push("support_too_close");\n  if(htf.length >= 3 && hl > hs && hs > 0) tags.push("higher_timeframe_conflict");\n  if(htf.length >= 3 && hs > hl && hl > 0) tags.push("higher_timeframe_conflict");
+  if((input.macdHist>0&&input.rsi14<50)||(input.macdHist<0&&input.rsi14>50)) tags.push("momentum_conflict");
+  if(!finite(vr) || vr < 0.8) tags.push("weak_volume_confirmation");
+  if(up !== null && up < 0.75) tags.push("resistance_too_close");
+  if(down !== null && down < 0.75) tags.push("support_too_close");
+  if(htf.length >= 3 && hl > hs && hs > 0) tags.push("higher_timeframe_conflict");
+  if(htf.length >= 3 && hs > hl && hl > 0) tags.push("higher_timeframe_conflict");
   // 4 Volume activity proxy (10): directional candle confirmation, not order-book liquidity.
   const vr=input.volumeRatio, candleBull=!!last&&finite(last.open)&&last.close>last.open, candleBear=!!last&&finite(last.open)&&last.close<last.open;
   L.volume=finite(vr)&&vr>=.8&&candleBull?(vr>=1.5?10:vr>=1.15?7:4):0;
