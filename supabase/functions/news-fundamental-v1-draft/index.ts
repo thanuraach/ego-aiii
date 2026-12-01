@@ -26,8 +26,8 @@ function tag(block: string, name: string): string {
 
 type Feed = { key: string; name: string; url: string; topics: string[] };
 const FEEDS: Feed[] = [
-  { key: "bls_cpi", name: "U.S. BLS — Consumer Price Index", url: "https://www.bls.gov/feed/cpi_latest.rss", topics: ["CPI", "inflation"] },
-  { key: "bls_ppi", name: "U.S. BLS — Producer Price Index", url: "https://www.bls.gov/feed/ppi_latest.rss", topics: ["PPI", "inflation", "producer prices"] },
+  { key: "bls_cpi", name: "U.S. BLS — Consumer Price Index", url: "https://www.bls.gov/feed/cpi.rss", topics: ["CPI", "inflation"] },
+  { key: "bls_ppi", name: "U.S. BLS — Producer Price Index", url: "https://www.bls.gov/feed/ppi.rss", topics: ["PPI", "inflation", "producer prices"] },
   { key: "fed_monetary", name: "Federal Reserve — Monetary Policy", url: "https://www.federalreserve.gov/feeds/press_monetary.xml", topics: ["Federal Reserve", "FOMC", "interest rates", "liquidity"] },
   { key: "bea", name: "U.S. BEA — Economic Releases", url: "https://apps.bea.gov/rss/rss.xml", topics: ["GDP", "PCE", "consumer spending", "economic growth"] },
 ];
