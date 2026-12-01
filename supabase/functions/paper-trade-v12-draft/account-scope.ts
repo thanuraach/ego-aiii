@@ -32,3 +32,8 @@ export function signalDirection(signal: Record<string, unknown>, config: PaperAc
   const value = signal[config.decisionColumn];
   return value === "LONG" || value === "SHORT" ? value : null;
 }
+
+/** Paper trading must remain disabled until explicitly enabled per account. */
+export function paperAutomationEnabled(settings: Record<string, unknown> | null | undefined): boolean {
+  return settings?.automation_enabled === true;
+}
