@@ -1,36 +1,47 @@
-# Paper Trade v12 draft — internal request authentication
+# Paper Trade v12 — account-scoped, atomic-close draft
 
-Status: isolated draft only. This is not deployed and does not change the active v11 function.
+Status: isolated GitHub draft only. No Supabase SQL, Edge Function deployment, Cron change, or live account mutation has been performed.
 
-## Finding
+## Implemented in the draft
 
-The active v11 function has `verify_jwt=true`, but its scheduled requests use the project's public anon JWT. That JWT is not a private scheduler credential. The function uses the service-role key internally and accepts `open`, `update`, and `report` actions without an additional private caller check. Therefore the custom guard must be applied before parsing or executing any action.
+- Every request requires POST and the private `x-ego-internal-secret` header. The expected value is read only from Edge Function secret `EGO_INTERNAL_CRON_SECRET`.
+- Missing or incorrect secrets fail closed. Keep `verify_jwt=true` as a separate protection layer.
+- If `account_id` is omitted, the existing cron body `{"action":"update"}` continues to target account 1.
+- Account 1 = LEGACY, account 2 = AI, account 3 = MATHEMATICAL. The mapping is allow-listed.
+- All trade reads, daily P&L, open-position limits, used-signal checks, report queries and closes are scoped to the requested account.
+- AI reads `signals.combined_decision`; Mathematics reads only `math_signals.direction`. The Mathematics account must not consume AI-combined signals or a rule-only fallback.
+- Closing calls `close_paper_trade_atomic`: a conditional OPEN-to-CLOSED update and account equity increment execute inside one database transaction. A second close returns false and cannot apply P&L twice.
+- SQL plan adds uniqueness for `(account_id, signal_id)` and one OPEN symbol per account to stop concurrent duplicate opens.
+- Legacy account 1 continues to read the existing `risk_settings`; new accounts read `paper_account_settings`.
 
-## Draft guard
+## Required schema
 
-- Reads the expected value only from an Edge Function secret named `EGO_INTERNAL_CRON_SECRET`.
-- Requires at least 32 characters and fails closed with 503 when not configured.
-- Requires an exact match in the `x-ego-internal-secret` header.
-- Applies to every action, including report, because the response contains account/trade data.
-- Never places the secret in the dashboard, GitHub source, URL, SQL text, or browser storage.
-- Does not disable JWT verification; the existing JWT check remains an additional layer.
+See `SCHEMA_PLAN.sql`. It is a draft SQL plan, not a migration and has not been run. It checks whether account ids 2 and 3 are already occupied, preserves the existing account 1 and its old trade rows, adds `account_id` with legacy default 1, and defines the atomic close RPC.
 
-## Safe rollout order — not executed
+The Mathematics Engine preview is currently read-only and does not yet populate `math_signals`. Therefore account 3 must remain inactive until a separate, tested signal producer is implemented. Do not enable its scheduler yet.
 
-1. Generate a new random secret privately.
-2. Store it as an Edge Function secret named `EGO_INTERNAL_CRON_SECRET`.
-3. Update only the existing `ego_paper_update` cron request to add the matching header, retrieving the value from Vault at execution time. Do not paste the secret into a SQL literal or GitHub.
-4. Verify the cron job definition and recent successful HTTP response.
-5. Only then deploy the guarded function.
-6. Verify that no-secret requests return 401 and the scheduled request continues to work.
-7. Keep `ego_cycle`, Top100 recovery, and all other schedules unchanged.
+## Authentication rollout — do not change the order
 
-Do not deploy the guard before steps 1–4: that would stop the current paper updater. Do not change the live v11 function or cron as part of this draft.
+1. Generate a high-entropy random secret privately (at least 32 characters).
+2. Store it as the Edge Function secret `EGO_INTERNAL_CRON_SECRET` and in Supabase Vault under a separate name such as `ego_paper_trade_secret`.
+3. Update only `ego_paper_update` to send `x-ego-internal-secret` using the Vault value at execution time. Never paste the secret into SQL literals, GitHub, browser storage, logs or chat.
+4. Test the guarded draft endpoint and confirm the scheduled request can authenticate before switching the active function.
+5. Deploy the guarded function only after steps 1–4; retain `verify_jwt=true`.
+6. Verify the five-minute cron continues succeeding. Keep the existing cron active throughout the transition and prepare a tested rollback.
+7. Only enable AI/Math account schedules after the dashboard-data endpoint is account-scoped and each strategy's signal producer has passed tests.
 
-## Important unresolved correctness issues
+Do not deploy the guard before the cron and Edge Function secrets are configured. That would stop the current paper updater.
 
-Authentication alone does not fix concurrent close/equity updates. v11 closes a trade and increments account equity in separate requests; overlapping invocations can race. Before a v12 trading implementation is approved, closing a trade and applying its P&L must be one atomic database transaction with an idempotency guard.
+## Legacy compatibility and outstanding checks
 
-Multi-account support is also not included here. It requires an explicit account-scoped design, preserving account id 1 and its 48 historical trades. Do not add account_id or alter the unique signal constraint without a reviewed migration and a production backup/restore plan.
+- The current live cron posts `{"action":"update"}`; omitted account_id maps to account 1.
+- Existing account 1 and its 48 closed trades must remain unchanged.
+- The live v11 worker is not account-aware. Do not create new-account trades until v12 and the account-aware dashboard-data function are deployed as a coordinated, separately approved rollout.
+- The existing dashboard-data v10 reads the legacy table globally. It must be updated before new account trades exist, or it could mix accounts.
+- The SQL plan uses a SECURITY DEFINER RPC only for the trusted service role, revokes execution from PUBLIC/anon/authenticated, and fixes search_path. Review with Supabase advisors before production.
+- Validate concurrent duplicate opens and concurrent closes against a disposable database, not the production account.
+- No real Binance orders are sent. This is paper trading only.
 
-No real Binance orders are permitted. This draft is for paper-trading security only.
+## Current boundary
+
+This draft is code and tests only. Production schema, Vault secrets, Cron definitions, Edge Functions and live trades remain untouched.
