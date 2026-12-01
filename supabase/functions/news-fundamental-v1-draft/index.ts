@@ -66,6 +66,60 @@ function classify(title: string, description: string, feed: Feed) {
   };
 }
 
+
+let CPI_CACHE: { fetched_at: string; indicators: unknown[] } | null = null;
+let CPI_CACHE_MS = 0;
+
+async function fetchCpiMetrics() {
+  if (CPI_CACHE && Date.now() - CPI_CACHE_MS < 6 * 60 * 60 * 1000) return CPI_CACHE;
+  const year = new Date().getUTCFullYear();
+  const ids = ["CUUR0000SA0", "CUSR0000SA0", "CUUR0000SA0L1E", "CUSR0000SA0L1E"];
+  const response = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ seriesid: ids, startyear: String(year - 3), endyear: String(year) }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("BLS_API_HTTP_" + response.status);
+  const payload = await response.json();
+  if (payload.status !== "REQUEST_SUCCEEDED") throw new Error("BLS_API_" + String(payload.message?.join("; ") ?? "request_failed"));
+  const series = payload.Results?.series ?? [];
+  const get = (id: string) => {
+    const raw = series.find((x: any) => x.seriesID === id)?.data ?? [];
+    return raw.filter((x: any) => /^M(0[1-9]|1[0-2])$/.test(x.period) && Number.isFinite(Number(x.value)))
+      .map((x: any) => ({ date: x.year + "-" + x.period.slice(1), label: x.periodName + " " + x.year, value: Number(x.value) }))
+      .sort((a: any, b: any) => a.date.localeCompare(b.date));
+  };
+  const calc = (name: string, unadjustedId: string, adjustedId: string) => {
+    const annual = get(unadjustedId), monthly = get(adjustedId);
+    const latest = annual.at(-1), yearAgo = annual.at(-13), previous = annual.at(-2), previousYearAgo = annual.at(-14);
+    const saLatest = monthly.at(-1), saPrevious = monthly.at(-2);
+    const pct = (a: number, b: number) => b > 0 ? Number(((a / b - 1) * 100).toFixed(3)) : null;
+    return {
+      indicator: name,
+      period: latest?.label ?? null,
+      actual_yoy_pct: latest && yearAgo ? pct(latest.value, yearAgo.value) : null,
+      previous_yoy_pct: previous && previousYearAgo ? pct(previous.value, previousYearAgo.value) : null,
+      actual_mom_sa_pct: saLatest && saPrevious ? pct(saLatest.value, saPrevious.value) : null,
+      source: "U.S. Bureau of Labor Statistics Public Data API v1",
+      series_ids: [unadjustedId, adjustedId],
+      forecast_pct: null,
+      forecast_source: null,
+      note: "Actual changes calculated from published index values. Consensus forecast is not supplied by BLS."
+    };
+  };
+  const result = {
+    fetched_at: new Date().toISOString(),
+    indicators: [
+      calc("Headline CPI", "CUUR0000SA0", "CUSR0000SA0"),
+      calc("Core CPI (excluding food and energy)", "CUUR0000SA0L1E", "CUSR0000SA0L1E")
+    ]
+  };
+  CPI_CACHE = result;
+  CPI_CACHE_MS = Date.now();
+  return result;
+}
+
 async function readFeed(feed: Feed) {
   const response = await fetch(feed.url, {
     headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
@@ -109,7 +163,7 @@ Deno.serve(async (request: Request) => {
   if (mismatch !== 0) return json({ ok: false, error: "unauthorized_dashboard_request" }, 401);
 
   try {
-    const settled = await Promise.allSettled(FEEDS.map(readFeed));
+    const [settled, cpiResult] = await Promise.all([Promise.allSettled(FEEDS.map(readFeed)), fetchCpiMetrics().then(value => ({ok:true, value})).catch(error => ({ok:false, error:String(error?.message ?? error)}))]);
     const sources = settled.map((result, index) =>
       result.status === "fulfilled"
         ? result.value
