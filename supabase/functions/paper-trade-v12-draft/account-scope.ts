@@ -33,7 +33,7 @@ export function signalDirection(signal: Record<string, unknown>, config: PaperAc
   return value === "LONG" || value === "SHORT" ? value : null;
 }
 
-/** Paper trading must remain disabled until explicitly enabled per account. */
+/** Trade opening requires explicit automation AND must never bypass analysis-only mode. */
 export function paperAutomationEnabled(settings: Record<string, unknown> | null | undefined): boolean {
-  return settings?.automation_enabled === true;
+  return settings?.automation_enabled === true && settings?.analysis_only !== true;
 }
