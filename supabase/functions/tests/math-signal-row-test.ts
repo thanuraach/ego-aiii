@@ -20,8 +20,8 @@ Deno.test("MSP-01 LONG signal maps entry, stop, and TP levels in the correct dir
   });
   assertEquals(row.direction, "LONG");
   assert(row.stop_loss !== null && row.entry !== null && row.tp1 !== null);
-  assertEquals(row.tp1, 105);
-  assertEquals(row.tp2, null);
+  assertEquals(row.tp1, 102);
+  assertEquals(row.tp2, 105);
   assertEquals(row.tp3, null);
   assert(row.stop_loss < row.entry);
   assert(row.tp1 > row.entry);
@@ -36,8 +36,8 @@ Deno.test("MSP-02 SHORT signal maps protective levels in the correct direction",
   });
   assertEquals(row.direction, "SHORT");
   assert(row.stop_loss !== null && row.entry !== null && row.tp1 !== null);
-  assertEquals(row.tp1, 95);
-  assertEquals(row.tp2, null);
+  assertEquals(row.tp1, 98);
+  assertEquals(row.tp2, 95);
   assertEquals(row.tp3, null);
   assert(row.stop_loss > row.entry);
   assert(row.tp1 < row.entry);
