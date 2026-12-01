@@ -81,6 +81,7 @@ async function openTrades(db: any, accountId: number, config: ReturnType<typeof 
       account_id: accountId, signal_id: signal.id, symbol: signal.symbol, timeframe: signal.timeframe,
       direction, entry: round(entry), stop_loss: stop, tp1, tp2, tp3, qty: round(qty), leverage,
       risk_amount: round(qty * Math.abs(entry - stop)),
+      risk_tags: Array.isArray(signal.risk_tags) ? signal.risk_tags : [],
     });
     if (error) { skipped.push({ symbol: signal.symbol, why: error.code === "23505" ? "Database duplicate guard blocked this trade" : error.message }); continue; }
     opened.push({ symbol: signal.symbol, direction, entry: round(entry), stop_loss: stop, tp2, qty: round(qty) });
