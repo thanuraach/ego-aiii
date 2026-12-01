@@ -6,9 +6,10 @@ import { buildMathSignalRow } from "./signal-row.ts";
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
-const PRIMARY_TIMEFRAMES = new Set(["5m", "15m", "1h", "4h", "8h", "1d"]);
+const PRIMARY_TIMEFRAMES = new Set(["5m", "15m", "1h", "4h"]);
+const REFRESH_TIMEFRAMES = ["5m", "15m", "1h", "4h", "8h", "1d", "1w"] as const;
 const MINUTES: Record<string, number> = {
-  "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "8h": 480, "1d": 1440, "1w": 10080,
+  "5m": 5, "15m": 15, "1h": 60, "4h": 240,
 };
 
 Deno.serve(async (request) => {
@@ -19,12 +20,42 @@ Deno.serve(async (request) => {
     try { body = await request.json(); } catch { body = {}; }
     const symbol = String(body.symbol ?? "").toUpperCase();
     const timeframe = String(body.timeframe ?? body.interval ?? "15m");
-    if (!/^[A-Z0-9]{3,24}$/.test(symbol) || !PRIMARY_TIMEFRAMES.has(timeframe)) {
+    if (!/^[A-Z0-9]{2,20}USDT$/.test(symbol) || !PRIMARY_TIMEFRAMES.has(timeframe)) {
       return json({ ok: false, error: "A valid Binance symbol and supported timeframe are required" }, 400);
     }
     const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) throw new Error("Supabase server credentials missing");
     const db = createClient(url, key);
+
+    // Refresh market data and indicators before analysis. The Mathematics path
+    // never calls Gemini or any other paid AI provider.
+    const refresh: Array<{ timeframe: string; ok: boolean; reason?: string }> = [];
+    for (const tf of REFRESH_TIMEFRAMES) {
+      const candles = await fetch(`${url.replace(/\\/+$/, "")}/functions/v1/fetch-candles`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}`, apikey: key },
+        body: JSON.stringify({ symbol, interval: tf, limit: 300 }),
+      });
+      let candleBody: any = {};
+      try { candleBody = await candles.json(); } catch { candleBody = {}; }
+      if (!candles.ok || candleBody.ok !== true) {
+        refresh.push({ timeframe: tf, ok: false, reason: candleBody.error ?? "candle_refresh_failed" });
+        if (tf === timeframe) return json({ ok: true, created: false, decision: "WAIT", refresh, reason: "Primary candle refresh failed", signals_created: 0, paper_trades_created: 0, real_orders_placed: 0 });
+        continue;
+      }
+      const indicators = await fetch(`${url.replace(/\\/+$/, "")}/functions/v1/calc-indicators-`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}`, apikey: key },
+        body: JSON.stringify({ symbol, interval: tf }),
+      });
+      let indicatorBody: any = {};
+      try { indicatorBody = await indicators.json(); } catch { indicatorBody = {}; }
+      const ready = indicators.ok && indicatorBody.ok === true;
+      refresh.push({ timeframe: tf, ok: ready, ...(ready ? {} : { reason: indicatorBody.error ?? "indicator_refresh_failed" }) });
+      if (tf === timeframe && !ready) {
+        return json({ ok: true, created: false, decision: "WAIT", refresh, reason: "Primary indicator calculation failed", signals_created: 0, paper_trades_created: 0, real_orders_placed: 0 });
+      }
+    }
 
     const { data: account, error: accountError } = await db.from("paper_accounts")
       .select("id,account_type").eq("id", 3).maybeSingle();
@@ -47,7 +78,7 @@ Deno.serve(async (request) => {
       return json({
         ok: true, created: false, decision: "WAIT", symbol, timeframe,
         reason: preview.reason ?? "Primary data not ready",
-        diagnostics: preview.diagnostics ?? null,
+        diagnostics: preview.diagnostics ?? null, refresh,
         signals_created: 0, paper_trades_created: 0, real_orders_placed: 0,
       });
     }
@@ -79,6 +110,17 @@ Deno.serve(async (request) => {
       expiresAt, mathematics: preview.mathematics,
     });
 
+    // Safe integration mode: refreshes candles/indicators and runs the full
+    // Mathematics analysis, but deliberately skips the math_signals INSERT.
+    if (body.dry_run === true) {
+      return json({
+        ok: true, dry_run: true, would_insert: true, created: false,
+        decision: row.direction, symbol, timeframe, source_candle_time: indicator.candle_time,
+        proposed_signal: row, refresh,
+        signals_created: 0, paper_trades_created: 0, real_orders_placed: 0,
+      });
+    }
+
     const { data: inserted, error: insertError } = await db.from("math_signals")
       .insert(row).select("id").single();
     if (insertError?.code === "23505") {
@@ -98,7 +140,7 @@ Deno.serve(async (request) => {
       ok: true, created: true, signal_id: inserted.id, decision: row.direction,
       symbol, timeframe, source_candle_time: indicator.candle_time,
       scores: row.reasons.scores, data_quality: row.reasons.data_quality,
-      risk_tags: row.risk_tags,
+      risk_tags: row.risk_tags, refresh,
       signals_created: 1, paper_trades_created: 0, real_orders_placed: 0,
     });
   } catch (error) {
