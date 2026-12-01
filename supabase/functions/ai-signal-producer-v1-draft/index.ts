@@ -121,7 +121,10 @@ Deno.serve(async (request) => {
     return json({
       ok: true, account_id: 2, symbol, interval, usage_type: usageType,
       quota: analysis.quota ?? null, prepared,
-      decision: combined.body?.decision ?? combined.body?.combined_decision ?? null,
+      decision: combined.body?.combined ?? combined.body?.decision ?? combined.body?.combined_decision ?? "WAIT",
+      rule_decision: combined.body?.rule_decision ?? null,
+      disagreement: combined.body?.disagreement ?? null,
+      agreement_score: combined.body?.agreement_score ?? null,
       gemini_called: true, signals_created: 1,
       paper_trades_created: 0, real_orders_placed: 0,
     });
