@@ -20,6 +20,9 @@ alter table public.paper_trades
   add column if not exists account_id integer not null default 1
   references public.paper_accounts(id);
 
+alter table public.paper_trades
+  add column if not exists risk_tags text[] not null default '{}';
+
 do $$
 begin
   if exists (
@@ -68,7 +71,8 @@ create table if not exists public.math_signals (
   disagreement boolean not null default false,
   reasons jsonb,
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null
+  expires_at timestamptz not null,
+  constraint math_signals_source_candle_key unique (symbol, timeframe, source_candle_time)
 );
 
 insert into public.paper_accounts(id, account_type, start_equity, equity)
@@ -133,6 +137,7 @@ alter table public.paper_account_settings enable row level security;
 alter table public.math_signals enable row level security;
 revoke all on table public.paper_account_settings, public.math_signals from anon, authenticated;
 grant all on table public.paper_account_settings, public.math_signals to service_role;
+grant usage, select on sequence public.math_signals_id_seq to service_role;
 
 commit;
 
