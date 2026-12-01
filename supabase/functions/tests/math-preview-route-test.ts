@@ -18,7 +18,7 @@ class FakeQuery {
   maybeSingle() {
     this.record("maybeSingle");
     return Promise.resolve({
-      data: this.table === "risk_settings" ? { min_risk_reward: 2 } : null,
+      data: this.table === "paper_account_settings" ? { min_risk_reward: 2 } : null,
       error: null,
     });
   }
@@ -78,7 +78,7 @@ Deno.test("MR-02 explicit opt-in uses only SELECT-style reads and returns WAIT f
   assertEquals(tables.filter((x) => x === "indicators").length, 1);
   assertEquals(tables.filter((x) => x === "candles").length, 8);
   assertEquals(tables.filter((x) => x === "paper_trades").length, 1);
-  assertEquals(tables.filter((x) => x === "risk_settings").length, 1);
+  assertEquals(tables.filter((x) => x === "paper_account_settings").length, 1);
   assertEquals(tables.includes("ai_analyses"), false);
   assert(fake.log.every((x) => !["insert", "update", "upsert", "delete"].includes(x.method)));
   assert(fake.log.some((x) => x.table === "paper_trades" && x.method === "lt" && x.args[0] === "pnl"));
