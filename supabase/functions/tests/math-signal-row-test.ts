@@ -19,6 +19,7 @@ Deno.test("MSP-01 LONG signal maps entry, stop, and TP levels in the correct dir
     mathematics: result("LONG", { entry: 100, stopLoss: 98, takeProfit: 105, riskReward: 2.5, riskDistance: 2, rewardDistance: 5 }),
   });
   assertEquals(row.direction, "LONG");
+  assert(row.stop_loss !== null && row.entry !== null && row.tp1 !== null && row.tp2 !== null);
   assert(row.stop_loss < row.entry);
   assert(row.tp1 > row.entry && row.tp2 >= row.tp1);
   assertEquals(row.risk_tags, ["overbought"]);
@@ -31,6 +32,7 @@ Deno.test("MSP-02 SHORT signal maps protective levels in the correct direction",
     mathematics: result("SHORT", { entry: 100, stopLoss: 102, takeProfit: 95, riskReward: 2.5, riskDistance: 2, rewardDistance: 5 }),
   });
   assertEquals(row.direction, "SHORT");
+  assert(row.stop_loss !== null && row.entry !== null && row.tp1 !== null && row.tp2 !== null);
   assert(row.stop_loss > row.entry);
   assert(row.tp1 < row.entry && row.tp2 <= row.tp1);
 });
