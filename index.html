@@ -330,18 +330,44 @@ async function send(){
  S.typing=false;S.chat.push({r:'a',m:reply});sv('chat',S.chat.slice(-40));render()}
 
 const base=()=>{try{return new URL(S.cfg.url).origin}catch(e){return(S.cfg.url||'').replace(/\/$/,'')}};
-const IVS=['5m','15m','1h','4h','1d'];S.an=null; // 30m is temporarily hidden: the backend prepare pipeline does not refresh 30m candles/indicators.
+const IVS=['5m','15m','1h','4h'];S.an=null; // Mathematics preview supports these primary timeframes; higher timeframes are validated automatically.
 function openAn(sym){S.an={sym,iv:(S.an&&S.an.iv)||'15m',loading:false,res:null,err:null};drawAn()}
 function closeAn(){S.an=null;const x=$('#sheet');if(x)x.remove()}
 function setIv(v){S.an.iv=v;S.an.res=null;S.an.err=null;drawAn()}
 function drawAn(){let sh=$('#sheet');if(!sh){sh=document.createElement('div');sh.id='sheet';sh.className='sheet';sh.onclick=e=>{if(e.target===sh)closeAn()};document.body.appendChild(sh)}sh.innerHTML='<div>'+vAn()+'</div>';updLive()}
-async function runAn(){const c=S.cfg,a=S.an;if(!(c.url&&c.anon&&c.pin)){a.err='Connect your Supabase details in Settings first.';drawAn();return}
+async function runAn(){
+ const c=S.cfg,a=S.an;
+ if(!(c.url&&c.anon&&c.pin)){a.err='Connect your Supabase details in Settings first.';drawAn();return}
  a.loading=true;a.err=null;a.res=null;drawAn();
- try{const H={'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin};
-  const go=async ph=>{const r=await fetch(base()+'/functions/v1/analyze-coin',{method:'POST',headers:H,body:JSON.stringify({symbol:a.sym,interval:a.iv,phase:ph})});let j;try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status+(r.status===504?' (timeout)':''))}if(!r.ok||!j.ok)throw new Error((j.error||j.message||('HTTP '+r.status))+(j.timings?' '+JSON.stringify(j.timings):''));return j};
-  a.step='Step 1 of 2: candles and indicators…';drawAn();await go('prepare');
-  a.step='Step 2 of 2: combined rule + Gemini AI analysis…';drawAn();a.res=await go('analyze')}catch(e){a.err=String(e.message||e)}
- a.loading=false;if(S.an===a)drawAn()}
+ try{
+  const H={'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin};
+  a.step='Refreshing closed candles and indicators for the Mathematics engine…';drawAn();
+  const r=await fetch(base()+'/functions/v1/math-signal-producer-v1-draft',{
+   method:'POST',headers:H,body:JSON.stringify({symbol:a.sym,interval:a.iv,dry_run:true})
+  });
+  let j;try{j=await r.json()}catch(_){throw new Error('Mathematics endpoint returned invalid JSON (HTTP '+r.status+')')}
+  if(!r.ok||!j.ok){
+   const detail=j.detail??j.error??j.message??('HTTP '+r.status);
+   throw new Error(typeof detail==='string'?detail:JSON.stringify(detail));
+  }
+  const p=j.proposed_signal||{},raw=p.reasons||{};
+  const m=j.mathematics||{
+   decision:j.decision||j.status||'WAIT',
+   scores:raw.scores||j.scores||{},
+   components:raw.components||j.components||{},
+   dataQuality:raw.data_quality||j.data_quality||{},
+   reasons:raw.reasons||j.reasons||[],
+   riskTags:raw.risk_tags||j.risk_tags||[],
+   levels:p.entry?{entry:p.entry,stopLoss:p.stop_loss,takeProfit:p.tp2,riskReward:p.risk_reward}:null,
+   diagnostics:j.diagnostics||{}
+  };
+  a.res={...j,decision:j.decision||m.decision||j.status||'WAIT',interval:a.iv,mathematics:m,proposed_signal:p};
+ }catch(e){
+  const message=e&&typeof e==='object'?(e.message||JSON.stringify(e)):String(e);
+  a.err=String(message||'Unknown analysis error');
+ }
+ a.loading=false;if(S.an===a)drawAn();
+}
 function vAn(){const a=S.an;
  let h='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">'+esc(a.sym.replace('USDT',''))+' <small style="font-size:14px;color:var(--mute)">USDT</small> <span id="shp" class="px"></span></h2><button class="btn o" onclick="closeAn()" style="min-height:40px;padding:6px 16px">&#10005;</button></div>';
  h+='<div class="q">'+IVS.map(v=>'<button class="'+(a.iv===v?'a':'')+'" onclick="setIv(\''+v+'\')">'+v+'</button>').join('')+'</div>';
@@ -350,19 +376,36 @@ function vAn(){const a=S.an;
  if(a.err)h+='<div class="err">'+esc(a.err)+'</div>';
  if(a.res)h+=vRes(a.res);
  return h}
-function vRes(r){const d=r.decision,k=(x,y)=>'<div><span>'+x+'</span><b>'+y+'</b></div>',I=r.indicators||{},E=I.ema||{},A=I.adx||{},M=I.macd_hist;
- let h='<div class="row" style="align-items:center;margin-top:16px"><span class="pill big '+esc(d)+'">'+esc(d)+'</span>'+(r.disagreement?'<span class="pill tag">DISAGREEMENT</span>':'')+(r.cached?'<span class="chip">recent result</span>':'')+'</div>';
- h+='<p class="warn">Current mode: combined analysis (rule engine + Gemini AI). This is not the standalone mathematics-only engine. Rule engine: <b>'+esc(r.rule||'–')+'</b> &middot; Gemini: <b>'+esc(r.gemini||'n/a')+'</b> &middot; Agreement '+(r.agreement_score==null?'–':r.agreement_score+'%')+' &middot; '+esc(r.interval)+'</p>';
- if(r.ai_error)h+='<div class="demo">AI engine unavailable ('+esc(r.ai_error)+'). Only the rule engine was used, so the result is WAIT by design.</div>';
- if(d==='LONG'||d==='SHORT')h+='<div class="kv">'+k('Entry',fp(r.entry))+k('Stop-loss',fp(r.stop_loss))+k('TP1',fp(r.tp1))+k('TP2',fp(r.tp2))+k('TP3',fp(r.tp3))+k('Risk : Reward','1 : '+(r.risk_reward||'–'))+k('Leverage cap',(r.leverage||'–')+'x')+k('Valid for',ago2(r.expires_at))+'</div><p class="warn">Entry is the price at the last closed candle. If the live price has moved far from it, the setup may no longer be valid.</p>';
- else h+='<div class="demo" style="background:#EEF2F9;color:#33415C">No trade setup right now. WAIT means the evidence is mixed or the risk:reward is poor. Not entering is a valid decision.</div>';
- if((r.reasons||[]).length)h+='<h2 style="margin-top:16px">Why</h2><ul>'+r.reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
- if(r.bullish)h+='<h2 style="margin-top:16px">Bullish case</h2><p style="margin:4px 0">'+esc(r.bullish)+'</p>';
- if(r.bearish)h+='<h2 style="margin-top:16px">Bearish case</h2><p style="margin:4px 0">'+esc(r.bearish)+'</p>';
- if(r.safety_note)h+='<p class="warn">Safety check: '+esc(r.safety_note)+'</p>';
- h+='<h2 style="margin-top:16px">Indicators</h2><div class="kv">'+k('Price now',fp(r.price_now))+k('RSI 14',I.rsi14==null?'–':Number(I.rsi14).toFixed(1))+k('ADX 14',A.adx==null?'–':Number(A.adx).toFixed(1))+k('MACD hist',M==null?'–':fp(M))+k('EMA 20 / 50',fp(E.e20)+' / '+fp(E.e50))+k('EMA 200',fp(E.e200))+k('ATR 14',fp(I.atr14))+k('Support / Resistance',fp(I.support_50)+' / '+fp(I.resistance_50))+'</div>';
- h+='<p class="warn">Analysis only, not financial advice. Futures with leverage can lose your whole margin. Paper-test before risking money.</p>';
- return h}
+function vRes(r){
+ const m=r.mathematics||{},d=r.decision||m.decision||r.status||'WAIT';
+ const scores=m.scores||r.scores||{},quality=m.dataQuality||r.data_quality||{};
+ const components=m.components||r.components||{},diag=m.diagnostics||{};
+ const adapter=r.diagnostics||{},p=r.proposed_signal||{},levels=m.levels||{};
+ const k=(x,y)=>'<div><span>'+x+'</span><b>'+y+'</b></div>';
+ const reasons=Array.isArray(m.reasons)?m.reasons:(Array.isArray(r.reasons)?r.reasons:[]);
+ const votes=Array.isArray(adapter.higherTimeframeVotes)?adapter.higherTimeframeVotes:[];
+ const missing=[...(quality.missing||r.missing||[])];
+ const componentRows=Object.entries(components).map(([name,v])=>'<div class="li"><span>'+esc(name)+'<small>'+esc(v.note||'')+'</small></span><b>L '+Number(v.long||0).toFixed(1)+' / S '+Number(v.short||0).toFixed(1)+' / '+Number(v.max||0)+'</b></div>').join('');
+ const voteRows=votes.map(v=>'<div class="li"><span>'+esc(v.timeframe)+'</span><b>'+esc(v.validated?v.direction:'NOT VALIDATED')+'</b></div>').join('');
+ const refreshRows=(r.refresh||[]).map(x=>'<div class="li"><span>'+esc(x.timeframe)+'</span><b>'+((x.ok)?'READY':'UNAVAILABLE')+(x.reason?' · '+esc(x.reason):'')+'</b></div>').join('');
+ const entry=p.entry??levels.entry,stop=p.stop_loss??levels.stopLoss,tp1=p.tp1,tp2=p.tp2??levels.takeProfit;
+ let h='<div class="row" style="align-items:center;margin-top:16px"><span class="pill big '+esc(d)+'">'+esc(d)+'</span><span class="chip">Mathematics-only</span><span class="chip">AI OFF</span></div>';
+ h+='<p class="warn">Standalone Mathematics Engine · 8 rule-based engines · No Gemini / OpenAI / Claude calls · Read-only preview. No signal write, paper trade, or real Binance order was created.</p>';
+ if(d==='LONG'||d==='SHORT'){
+  h+='<div class="kv">'+k('Entry',fp(entry))+k('Stop-loss',fp(stop))+k('TP1',fp(tp1))+k('TP2',fp(tp2))+k('Risk : Reward','1 : '+(p.risk_reward??levels.riskReward??'–'))+k('Leverage cap',(p.leverage??'–')+'x')+'</div>';
+ }else{
+  h+='<div class="demo" style="background:#EEF2F9;color:#33415C">No approved trade setup. WAIT is retained whenever validated evidence, data quality, score separation, or risk/reward requirements are not met.</div>';
+ }
+ h+='<h2 style="margin-top:16px">Mathematics scores</h2><div class="kv">'+k('LONG score',Number(scores.long||0).toFixed(1)+'/100')+k('SHORT score',Number(scores.short||0).toFixed(1)+'/100')+k('Data quality',quality.ready===true?'READY':'NOT READY')+k('Loss samples',String(quality.lossSamples??adapter.lossSamples??0))+'</div>';
+ h+='<h2 style="margin-top:16px">8 Mathematics engines</h2>'+(componentRows||'<p class="warn">Engine component scores were not returned for this data snapshot.</p>');
+ h+='<h2 style="margin-top:16px">Timeframe validation</h2><div class="li"><span>Validated</span><b>'+esc((adapter.validatedTimeframes||[]).join(', ')||'Not reported')+'</b></div><div class="li"><span>Missing higher timeframes</span><b>'+esc((adapter.missingHigherTimeframes||[]).join(', ')||'None reported')+'</b></div>'+(voteRows||'')+(missing.length?'<p class="warn">Missing evidence: '+missing.map(esc).join(', ')+'</p>':'');
+ if(refreshRows)h+='<h2 style="margin-top:16px">Candle / indicator refresh</h2>'+refreshRows;
+ if(reasons.length)h+='<h2 style="margin-top:16px">Why this decision?</h2><ul>'+reasons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ if(r.reason)h+='<p class="warn">'+esc(r.reason)+'</p>';
+ h+='<p class="warn">Risk tags: '+esc((m.riskTags||r.risk_tags||[]).join(', ')||'None')+'. A lack of tagged loss records is not treated as proof of a loss cause. Candle volume is not order-book liquidity.</p>';
+ h+='<p class="warn">Paper-only safety: this screen is read-only. It does not create or execute trades.</p>';
+ return h;
+}
 const L={map:{},st:'connecting',ts:0,poll:null,allowed:new Set(),universeAt:0};
 const fm=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':n.toFixed(0);
 function put(s,p,o,q){if(!L.allowed.has(s)||!isFinite(p)||p<=0)return;const pv=L.map[s];L.map[s]={p,chg:o?(p-o)/o*100:0,q:q||0,d:pv?(p>pv.p?1:p<pv.p?-1:pv.d):0}}
