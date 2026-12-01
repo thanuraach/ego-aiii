@@ -72,3 +72,17 @@ The score threshold remains 70 with a 10-point directional lead. Since volatilit
 - Real order-book liquidity remains unavailable until a depth feed is implemented and validated.
 - Do not deploy or change active Supabase functions, SQL schema, cron schedules, legacy paper-trading accounts or trades as part of this draft.
 - Obtain separate approval before SQL writes, production Edge Function changes or deployment.
+
+
+## Draft v17 opt-in route (review snapshot)
+
+- `index.ts` is a draft copy of the currently active `combine-signal` v16 source (source SHA256 at snapshot: `4ef6fb816f8d4d69eb222d5bbb71007debe9a04d0153d7d2052986ebd59d789c2`).
+- Only requests with `math_preview: true` enter the new route. That route returns before the legacy `ai_analyses` query and before the legacy `signals` INSERT.
+- Requests without the explicit flag continue through the copied legacy v16 code path unchanged.
+- The Supabase repository uses SELECT-only queries against `indicators`, `candles`, `paper_trades` (latest closed losses), and `risk_settings`.
+- The Mathematics preview is read-only: no signals, paper trades, account balances, settings, or exchange orders are written.
+- Existing losing trades are read globally from the latest closed negative-PnL rows. The adapter does not infer causal loss tags from `exit_reason`.
+- The route tests use a fake query client and assert that only read-style methods are invoked and that no `ai_analyses` query is made.
+- The GitHub Actions workflow now type-checks this draft entrypoint and runs the engine, preview, adapter, handler, and route test suites.
+
+This is still a GitHub-only review artifact. It has not been deployed to Supabase and does not modify the active v16 Edge Function.
