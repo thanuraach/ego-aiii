@@ -8,6 +8,8 @@ on:
       - ".github/workflows/deno-math-tests.yml"
       - "index.html"
       - "supabase/functions/_shared/math-engine.ts"
+      - "supabase/functions/_shared/gemini-analysis-client.ts"
+      - "supabase/functions/ai-signal-producer-v1-draft/**"
       - "supabase/functions/combine-signal-v17-draft/**"
       - "supabase/functions/paper-trade-v12-draft/**"
       - "supabase/functions/paper-trade-v12-draft/SCHEMA_PLAN.sql"
@@ -47,6 +49,9 @@ jobs:
           node -e "const fs=require('fs'); const html=fs.readFileSync('index.html','utf8'); const match=html.match(/<script>([\\s\\S]*?)<\\/script>/); if(!match) throw new Error('Inline script not found'); fs.writeFileSync('/tmp/ego-dashboard.js',match[1]);"
           node --check /tmp/ego-dashboard.js
 
+      - name: Type-check draft Gemini AI signal producer
+        run: deno check supabase/functions/ai-signal-producer-v1-draft/index.ts
+
       - name: Type-check draft combine-signal v17 entrypoint
         run: deno check supabase/functions/combine-signal-v17-draft/index.ts
 
@@ -66,4 +71,4 @@ jobs:
         run: deno check supabase/functions/math-signal-producer-v1-draft/index.ts
 
       - name: Run all mathematics, preview, authorization, account-scope and atomic-close tests
-        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts supabase/functions/tests/paper-trade-auth-test.ts supabase/functions/tests/paper-trade-account-scope-test.ts supabase/functions/tests/paper-trade-atomic-close-test.ts supabase/functions/tests/dashboard-data-account-scope-test.ts supabase/functions/tests/paper-automation-gate-test.ts supabase/functions/tests/math-signal-row-test.ts supabase/functions/tests/auto-cycle-auth-test.ts
+        run: deno test --no-check=false supabase/functions/tests/gemini-analysis-client-test.ts supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts supabase/functions/tests/math-preview-adapter-test.ts supabase/functions/tests/math-preview-handler-test.ts supabase/functions/tests/math-preview-route-test.ts supabase/functions/tests/paper-trade-auth-test.ts supabase/functions/tests/paper-trade-account-scope-test.ts supabase/functions/tests/paper-trade-atomic-close-test.ts supabase/functions/tests/dashboard-data-account-scope-test.ts supabase/functions/tests/paper-automation-gate-test.ts supabase/functions/tests/math-signal-row-test.ts supabase/functions/tests/auto-cycle-auth-test.ts
