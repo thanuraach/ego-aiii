@@ -108,7 +108,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
 if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
-const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null};
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:0};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((Date.now()-new Date(i))/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -141,6 +141,23 @@ function setAccount(value){
  if(![1,2,3].includes(id))return;
  S.accountId=id;S.data=null;S.err=null;S.loading=true;load();
 }
+async function loadNews(force){
+ const c=S.cfg;if(!(c.url&&c.anon&&c.pin))return;
+ if(!force&&S.newsFetchedAt&&Date.now()-S.newsFetchedAt<900000)return;
+ if(S.newsLoading)return;S.newsLoading=true;S.newsErr=null;
+ try{const r=await fetch(base()+'/functions/v1/news-fundamental-v1-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));S.news=j;S.newsFetchedAt=Date.now()}catch(e){S.newsErr=String(e.message||e)}S.newsLoading=false;if(S.tab==='home'||S.tab==='tools')render();
+}
+function vNewsPanel(){
+ const n=S.news;let h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Fundamental + News Intelligence</h2><button class="btn o" style="min-height:38px;padding:6px 12px" onclick="loadNews(true)" '+(S.newsLoading?'disabled':'')+'>'+(S.newsLoading?'Loading…':'Refresh news')+'</button></div>';
+ if(!n)return h+'<p class="warn">'+(S.newsErr?'News error: '+esc(S.newsErr):S.newsLoading?'Loading official feeds…':'Connect Dashboard API to load live news.')+'</p></div>';
+ const good=(n.sources||[]).filter(x=>x.ok).length;
+ h+='<div class="stats"><div class="stat"><b>'+good+'/'+(n.sources||[]).length+'</b><span>Official feeds</span></div><div class="stat"><b>'+(n.entries||[]).length+'</b><span>Ranked headlines</span></div><div class="stat"><b>'+(n.news_diagnostics?.duplicates_removed||0)+'</b><span>Duplicates removed</span></div></div><p class="warn">Rule-based · No AI dependency · Read-only · Updated '+dt(n.fetched_at)+'</p>';
+ h+='<h3 style="font-size:15px;margin:14px 0 6px">Macro indicators</h3>'+(n.macro_indicators||[]).map(x=>'<div class="li"><div><b>'+esc(x.indicator)+'</b><small>'+esc(x.period||'Latest')+' · '+esc(x.trend||'–')+'</small></div><b>'+(x.actual_yoy_pct==null?'–':x.actual_yoy_pct+'%')+'</b></div>').join('')||'<p class="warn">Macro indicators unavailable.</p>';
+ h+='<h3 style="font-size:15px;margin:14px 0 6px">Relevant headlines</h3>'+(n.entries||[]).slice(0,8).map(x=>{const u=String(x.url||''),safe=/^https:\/\//i.test(u)?u:'#';return '<div class="li" style="align-items:flex-start"><div><b>'+(safe!=='#'?'<a href="'+esc(safe)+'" target="_blank" rel="noopener" style="color:var(--blue2);text-decoration:none">'+esc(x.title)+'</a>':esc(x.title))+'</b><small>'+esc(x.source||'')+' · '+esc(x.relevance_band||'')+' '+esc(x.relevance_score||'')+'/100 · '+dt(x.published_at)+'</small><small>'+esc(x.context||'')+'</small></div></div>'}).join('')||'<p class="warn">No headlines returned.</p>';
+ h+='<p class="warn">Sources: '+(n.sources||[]).map(x=>esc(x.source_key)+': '+(x.ok?'OK':'Unavailable')).join(' · ')+'</p>';
+ if(n.news_impact_learning?.summaries?.length)h+='<h3 style="font-size:15px;margin:14px 0 6px">Historical BTC / ETH event reactions</h3>'+n.news_impact_learning.summaries.slice(0,6).map(x=>'<div class="li"><div><b>'+esc(x.category)+' · '+esc(x.asset)+'</b><small>'+esc(String(x.minutes))+'m · '+esc(x.label)+'</small></div><b>'+(x.average_return_pct==null?'–':x.average_return_pct+'%')+'</b></div>').join('');
+ return h+'</div>';
+}
 function vHome(){
  const d=S.data,live=!S.demo&&!S.err&&d;
  let h='<section class="hero"><h1>'+t('hello')+'</h1><p>'+t('sub')+'</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?t('aiOn'):t('aiOff'))+'</span>';
@@ -163,6 +180,11 @@ function vHome(){
  const ms=d.math_signals||[];
  h+='<div class="card"><h2>Mathematics Engine · Latest Signals</h2>'+(ms.length?ms.slice(0,10).map(x=>'<div class="li"><div><b>'+esc(x.symbol)+'</b><small>'+esc(x.timeframe||'–')+' · '+dt(x.created_at)+' · Score '+(x.confidence??'–')+'</small></div>'+pill(x.direction)+'</div>').join(''):'<p class="warn">No Mathematics signals have been recorded yet.</p>')+'</div>';
  h+=newsPanel();
+ const sys=d.systems||{},a2=(sys.accounts||[]).find(x=>x.account_id===2),a3=(sys.accounts||[]).find(x=>x.account_id===3),math=sys.math||{},learn=sys.learning||{};
+ h+='<div class="card"><h2>All-in-One System Overview</h2><div class="g g2"><div class="stat"><b>100-Coin Scanner</b><span>'+(top?Number(top.total_symbols||100)+' symbols':'Status unavailable')+'</span></div><div class="stat"><b>Mathematics Account 3</b><span>Automation '+(a3?.automation_enabled?'ON':'unknown')+'</span></div><div class="stat"><b>Gemini AI Account 2</b><span>Automation '+(a2?.automation_enabled?'ON':'unknown')+' · quota-limited last test</span></div><div class="stat"><b>Risk + Learning</b><span>'+Number(learn.sample_size||0)+' recent closed trades</span></div></div><p class="warn">News analysis is independent of AI. AI and Mathematics accounts remain separate. Real Binance orders OFF.</p></div>';
+ h+=vNewsPanel();
+ h+='<div class="card"><h2>Latest Mathematics Signals · Account 3</h2>'+((math.latest_signals||[]).slice(0,6).map(x=>'<div class="li"><div><b>'+esc(x.symbol)+'</b><small>'+esc(x.timeframe)+' · '+dt(x.created_at)+' · Confidence '+(x.confidence??'–')+'</small><small>Entry '+fp(x.entry)+' · SL '+fp(x.stop_loss)+' · TP1 '+fp(x.tp1)+' · R:R '+(x.risk_reward??'–')+'</small></div>'+pill(x.direction||'WAIT')+'</div>').join('')||'<p class="warn">No Mathematics signals stored yet.</p>')+'</div>';
+ h+='<div class="card"><h2>Recent Trade Learning Metrics</h2><div class="stats"><div class="stat"><b>'+Number(learn.sample_size||0)+'</b><span>Closed trades</span></div><div class="stat"><b>'+Number(learn.losing_trades||0)+'</b><span>Losses</span></div><div class="stat"><b>'+(learn.win_rate_pct==null?'–':learn.win_rate_pct+'%')+'</b><span>Win rate</span></div></div><p class="warn">History metrics only; automatic strategy learning is not verified.</p></div>';
  h+='<div class="card"><h2>'+t('paper')+'</h2><div class="stats"><div class="stat"><b>'+fp(p.equity)+'</b><span>'+t('equity')+'</span></div><div class="stat"><b>'+(p.return_pct==null?'–':p.return_pct+'%')+'</b><span>'+t('ret')+'</span></div><div class="stat"><b>'+(p.win_rate_pct==null?'–':p.win_rate_pct+'%')+'</b><span>'+t('win')+' ('+(p.closed_count||0)+')</span></div></div>'+(p.warning?'<p class="warn">'+esc(p.warning)+'</p>':'')+'</div>';
  h+='<div class="g g2"><div class="card"><h2>'+t('topShort')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='SHORT'),'short_score','SHORT')+'</div><div class="card"><h2>'+t('topLong')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='LONG'),'long_score','LONG')+'</div></div>';
  h+='<p class="warn">'+sc.filter(r=>r.rule_decision==='WAIT').length+' '+t('waitN')+'</p>';
@@ -211,23 +233,15 @@ function vChat(){
  '<div class="q"><span class="warn" style="margin:0;align-self:center">'+t('quick')+':</span>'+['q1','q2','q3'].map(k=>'<button onclick="ask(\''+k+'\')">'+t(k)+'</button>').join('')+'</div></div>'+
  (rec.length?'<div class="card"><h2>'+t('recent')+'</h2>'+rec.map(x=>'<div class="li"><span>'+esc(x.m.slice(0,70))+'</span></div>').join('')+'</div>':'')}
 function vTools(){
- const systems=[
-  ['Top 100 futures scanner','scan-top100-batch-v2 · top100-scan-recovery','live','Deployed'],
-  ['Market symbols + live prices','fetch-symbols · Binance public ticker','live','Deployed'],
-  ['Multi-timeframe candles','fetch-candles · 5m to 1w','live','Deployed'],
-  ['Technical indicators + data repair','calc-indicators- · partial-indicator-engine · math-indicator-enhance','live','Deployed'],
-  ['Mathematics scoring engine','math-signal-producer-v1-draft · 8 scoring components','live','Deployed'],
-  ['Mathematics paper cycle','math-paper-cycle-draft · Account 3','live','Deployed'],
-  ['Gemini AI analysis','ai-signal-producer-v1-draft · ai-analyze-gemini','needs','Quota limited'],
-  ['News + macro intelligence','news-fundamental-v1-draft · Fed / BLS / BEA','live','Live on manual refresh'],
-  ['Historical news reaction','BTC / ETH post-event reaction; no persistent event history','nb','Limited'],
-  ['AI + Math signal separation','combine-signal · Account 2 / Account 3 isolated','live','Deployed'],
-  ['Paper trading + risk controls','paper-trade · SL / TP · daily limits','live','Deployed'],
-  ['Learning from last 100 losses','Math preview reads up to 100 Account 3 losses; reason tags required','nb','Partial'],
-  ['ETF / SEC / CFTC / on-chain news','Not yet connected','needs','Not implemented'],
-  ['Real Binance order execution','Disabled by design','nb','OFF']
- ];
- return '<div class="card"><h2>All System Inventory</h2>'+systems.map(x=>'<div class="li" style="align-items:flex-start"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div><span class="st '+x[2]+'">'+esc(x[3])+'</span></div>').join('')+'<p class="warn">Deployed means the Edge Function exists, not that every run succeeds. Gemini has a provider quota issue. No real-money orders are enabled.</p></div>';
+ const d=S.data||{},sys=d.systems||{},accounts=sys.accounts||[],math=sys.math||{},learn=sys.learning||{},ai=sys.ai||{};
+ const a2=accounts.find(x=>x.account_id===2),a3=accounts.find(x=>x.account_id===3),cycle=math.cycle;
+ const modules=[['Top 100 scanner','100 USDT-M symbols','Deployed'],['Multi-timeframe data','5m, 15m, 1h, 4h, 8h, 1d, 1w','69 partial in latest scan'],['Trend engine','EMA / ADX','Deployed'],['Support / resistance','Support, resistance and Fibonacci','Deployed'],['Momentum','RSI + MACD','Deployed'],['Volume / liquidity','24h quote volume and volume ratio','Deployed'],['Volatility','ATR-based analysis','Deployed'],['Price action / Fibonacci','Price structure and Fibonacci levels','Partly implemented'],['Risk / sizing','Risk %, SL, TP, leverage and R:R','Deployed'],['Loss learning','Last 100 closed-trade metrics','Automatic learning not verified'],['Fundamental / News','Official RSS, CPI, event-time BTC/ETH reaction','Rule-based endpoint'],['Gemini AI','Account 2','Quota limited on last reported test'],['Mathematics AI-free','Account 3','Independent math signal pipeline'],['Scheduler / recovery','30-minute cycles and scan recovery','Previously verified active']];
+ let h='<div class="hero"><h1>All Systems Command Center</h1><p>All EGO AIII modules in one place. Status labels distinguish deployed code from verified live operation.</p></div>';
+ h+='<div class="card"><h2>Complete system inventory</h2>'+modules.map(x=>'<div class="li"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small><small>'+esc(x[2])+'</small></div><span class="st '+(x[2].toLowerCase().includes('quota')?'needs':x[2].toLowerCase().includes('not verified')||x[2].toLowerCase().includes('partial')?'nb':'live')+'">'+(x[2].toLowerCase().includes('quota')?'Limited':x[2].toLowerCase().includes('not verified')?'Verify':'Status')+'</span></div>').join('')+'</div>';
+ h+='<div class="g g2"><div class="card"><h2>AI Account 2 · Gemini</h2><div class="li"><span>Automation</span><b>'+(a2?.automation_enabled?'ON':'OFF / unknown')+'</b></div><div class="li"><span>Analysis-only</span><b>'+(a2?.analysis_only?'ON':'OFF / unknown')+'</b></div><div class="li"><span>Recent analyses</span><b>'+(ai.latest_analyses||[]).length+'</b></div><p class="warn">Gemini quota limited on the last reported test. Account 2 remains analysis-only.</p></div><div class="card"><h2>Mathematics Account 3</h2><div class="li"><span>Automation</span><b>'+(a3?.automation_enabled?'ON':'OFF / unknown')+'</b></div><div class="li"><span>Analysis-only</span><b>'+(a3?.analysis_only?'ON':'OFF / unknown')+'</b></div><div class="li"><span>Latest cycle</span><b>'+esc(cycle?.status||'No record')+'</b></div><div class="li"><span>Signals created</span><b>'+Number(cycle?.signals_created||0)+'</b></div></div></div>';
+ h+='<div class="card"><h2>Eight Mathematics modules</h2><div class="g g2">'+[['1','Trend detection'],['2','Support / resistance'],['3','RSI + MACD momentum'],['4','Volume + liquidity'],['5','ATR volatility'],['6','Fibonacci + price action'],['7','Risk / reward + position sizing'],['8','Last-100-loss review']].map(x=>'<div class="tool"><i>'+x[0]+'</i><div><b>'+x[1]+'</b><small>'+(x[0]==='8'?'Historical statistics shown; automatic learning not verified':'Included in the mathematical analysis architecture')+'</small></div></div>').join('')+'</div></div>';
+ h+='<div class="card"><h2>Last 100 closed trades · Account '+(learn.account_id??S.accountId)+'</h2><div class="stats"><div class="stat"><b>'+Number(learn.sample_size||0)+'</b><span>Sample</span></div><div class="stat"><b>'+Number(learn.losing_trades||0)+'</b><span>Losses</span></div><div class="stat"><b>'+(learn.win_rate_pct==null?'–':learn.win_rate_pct+'%')+'</b><span>Win rate</span></div></div><p class="warn">Average loss: '+(learn.average_loss==null?'–':fp(learn.average_loss))+' · '+esc(learn.note||'')+'</p></div>';
+ h+=vNewsPanel()+'<p class="warn">A deployed function does not guarantee a successful live run. Paper trading only; real Binance orders remain OFF.</p>';return h;
 }
 function vSet(){
  const c=S.cfg;
@@ -238,7 +252,7 @@ function render(){
  const V={home:vHome,markets:vMarkets,trade:vTrade,chat:vChat,tools:vTools,settings:vSet};
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
-function go(k){S.tab=k;render();window.scrollTo(0,0)}
+function go(k){S.tab=k;render();window.scrollTo(0,0);if(k==='home'||k==='tools')loadNews(false)}
 async function load(){
  const c=S.cfg;
  if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.demo=true;S.err=null;S.loading=false;render();return}
@@ -246,7 +260,7 @@ async function load(){
  try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:S.accountId})});
   const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));S.data=j;S.err=null}
  catch(e){S.err=String(e.message||e)}
- S.loading=false;render()}
+ S.loading=false;render();loadNews(false)}
 function saveCfg(test){
  const next={url:$('#cu').value.trim(),anon:$('#ca').value.trim(),pin:$('#cp').value,chatOn:$('#cc').checked};
  S.cfg=next;
