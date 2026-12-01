@@ -9,6 +9,7 @@ on:
       - "supabase/functions/_shared/math-engine.ts"
       - "supabase/functions/combine-signal-v17-draft/**"
       - "supabase/functions/paper-trade-v12-draft/**"
+      - "supabase/functions/paper-trade-v12-draft/SCHEMA_PLAN.sql"
       - "supabase/functions/auto-cycle-v12-draft/**"
       - "supabase/functions/dashboard-data-v11-draft/**"
       - "supabase/functions/tests/**"
