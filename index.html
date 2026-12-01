@@ -191,7 +191,7 @@ function render(){
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
 function go(k){S.tab=k;render();window.scrollTo(0,0)}
 async function fetchAccount(id){
- const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
+ const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data-v11-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));return j
 }
 async function load(){
