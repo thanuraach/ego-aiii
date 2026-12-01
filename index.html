@@ -145,7 +145,7 @@ function vHome(){
  const d=S.data,live=!S.demo&&!S.err&&d;
  let h='<section class="hero"><h1>'+t('hello')+'</h1><p>'+t('sub')+'</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?t('aiOn'):t('aiOff'))+'</span>';
  if(d&&d.status)h+='<span class="chip">'+t('auto')+': <b>'+(d.status.automation_enabled?t('on'):t('off'))+'</b></span><span class="chip">'+t('lastScan')+': '+ago(d.status.last_scan)+' ('+dt(d.status.last_scan)+')</span>';
- h+='<span class="chip" id="clk"></span></div></section><div id="strip" class="row" style="margin-top:14px"></div>'+banner();
+ h+='<span class="chip" id="clk"></span></div></section>'+accountPicker()+'<div id="strip" class="row" style="margin-top:14px"></div>'+banner();
  if(S.loading&&!d)return h+sk();
  if(!d)return h;
  const p=d.paper||{},sc=d.scan||[];
@@ -156,7 +156,7 @@ function vHome(){
  h+='<div class="card"><h2>'+t('open')+'</h2>'+(o.length?o.map(x=>'<div class="li"><div><b>'+esc(x.symbol)+'</b><small>'+t('entry')+' '+fp(x.entry)+' · '+fp(x.price)+'</small><small>Opened '+dt(x.opened_at)+'</small></div><div style="text-align:right">'+pill(x.direction)+'<small style="color:'+(Number(x.unrealized_pnl)>=0?'#0B7A47':'#B4232A')+'">'+(x.unrealized_pnl==null?'–':(x.unrealized_pnl>0?'+':'')+x.unrealized_pnl)+'</small></div></div>').join(''):'<p class="warn">'+t('none')+'</p>')+'</div><p class="warn">'+t('warn')+'</p>';
  return h}
 function vTrade(){
- const d=S.data;let h=banner();
+ const d=S.data;let h=accountPicker()+banner();
  if(S.loading&&!d)return h+sk();
  const s=(d&&d.signals)||[];
  const P=(d&&d.paper)||{},O=P.open_trades||[],C=P.closed_trades||[];
