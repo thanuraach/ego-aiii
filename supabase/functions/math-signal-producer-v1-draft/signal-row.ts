@@ -20,10 +20,9 @@ export function buildMathSignalRow(input: MathSignalRowInput) {
   const stop = levels?.stopLoss ?? null;
   const takeProfit = levels?.takeProfit ?? null;
   const sign = direction === "LONG" ? 1 : direction === "SHORT" ? -1 : 0;
-  const tp1R = levels ? Math.min(2, levels.riskReward) : null;
-  const tp1 = levels && tp1R !== null
-    ? Number((levels.entry + sign * levels.riskDistance * tp1R).toFixed(8))
-    : null;
+  // The Mathematics engine calculates one validated target. Store it as TP1;
+  // do not duplicate the same price into TP2/TP3.
+  const tp1 = levels ? levels.takeProfit : null;
   const stopPct = levels ? levels.riskDistance / Math.max(levels.entry, 1e-12) : null;
   const leverage = stopPct && stopPct > 0
     ? Math.min(10, Math.max(1, Math.floor(1 / (3 * stopPct))))
@@ -39,8 +38,8 @@ export function buildMathSignalRow(input: MathSignalRowInput) {
     entry,
     stop_loss: stop,
     tp1,
-    tp2: takeProfit,
-    tp3: takeProfit,
+    tp2: null,
+    tp3: null,
     risk_reward: levels?.riskReward ?? null,
     leverage,
     risk_tags: result.riskTags,
