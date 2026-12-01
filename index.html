@@ -108,12 +108,12 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
 if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
-const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
+const S={lang:'en',tab:'home',accountId:1,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,chat:ls('chat',[]),typing:false,msg:''};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((Date.now()-new Date(i))/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
 const ago2=i=>{if(!i)return'–';const m=Math.round((new Date(i)-Date.now())/60000);return m<=0?'expired':m+' min'};
-const dt=i=>{if(!i)return'–';const d=new Date(i);return isNaN(d)?'–':d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};
+const dt=i=>{if(!i)return'–';const d=new Date(i);return isNaN(d)?'–':d.toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})};
 const dur=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);return !isFinite(m)?'–':m<60?m+' min':m<1440?(m/60).toFixed(1)+' h':(m/1440).toFixed(1)+' d'};
 const now=Date.now();
 const DEMO={status:{automation_enabled:true,last_scan:new Date(now-12*6e4).toISOString()},
@@ -142,19 +142,26 @@ function setAccount(value){
  S.accountId=id;S.data=null;S.err=null;S.loading=true;load();
 }
 function vHome(){
- const d=S.data,live=!S.demo&&!S.err&&d;
- let h='<section class="hero"><h1>'+t('hello')+'</h1><p>'+t('sub')+'</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?t('aiOn'):t('aiOff'))+'</span>';
- if(d&&d.status)h+='<span class="chip">'+t('auto')+': <b>'+(d.status.automation_enabled?t('on'):t('off'))+'</b></span><span class="chip">'+t('lastScan')+': '+ago(d.status.last_scan)+' ('+dt(d.status.last_scan)+')</span>';
- h+='<span class="chip" id="clk"></span></div></section>'+accountPicker()+'<div id="strip" class="row" style="margin-top:14px"></div>'+banner();
+ const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai&&d.math;
+ let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip">Asia/Colombo</span><span class="chip">Paper only</span></div></section>'+banner();
  if(S.loading&&!d)return h+sk();
- if(!d)return h;
- const p=d.paper||{},sc=d.scan||[];
- h+='<div class="card"><h2>'+t('paper')+'</h2><div class="stats"><div class="stat"><b>'+fp(p.equity)+'</b><span>'+t('equity')+'</span></div><div class="stat"><b>'+(p.return_pct==null?'–':p.return_pct+'%')+'</b><span>'+t('ret')+'</span></div><div class="stat"><b>'+(p.win_rate_pct==null?'–':p.win_rate_pct+'%')+'</b><span>'+t('win')+' ('+(p.closed_count||0)+')</span></div></div>'+(p.warning?'<p class="warn">'+esc(p.warning)+'</p>':'')+'</div>';
- h+='<div class="g g2"><div class="card"><h2>'+t('topShort')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='SHORT'),'short_score','SHORT')+'</div><div class="card"><h2>'+t('topLong')+'</h2>'+cand(sc.filter(r=>r.rule_decision==='LONG'),'long_score','LONG')+'</div></div>';
- h+='<p class="warn">'+sc.filter(r=>r.rule_decision==='WAIT').length+' '+t('waitN')+'</p>';
- const o=p.open_trades||[];
- h+='<div class="card"><h2>'+t('open')+'</h2>'+(o.length?o.map(x=>'<div class="li"><div><b>'+esc(x.symbol)+'</b><small>'+t('entry')+' '+fp(x.entry)+' · '+fp(x.price)+'</small><small>Opened '+dt(x.opened_at)+'</small></div><div style="text-align:right">'+pill(x.direction)+'<small style="color:'+(Number(x.unrealized_pnl)>=0?'#0B7A47':'#B4232A')+'">'+(x.unrealized_pnl==null?'–':(x.unrealized_pnl>0?'+':'')+x.unrealized_pnl)+'</small></div></div>').join(''):'<p class="warn">'+t('none')+'</p>')+'</div><p class="warn">'+t('warn')+'</p>';
- return h}
+ if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">Connect Supabase URL, public API key and Dashboard PIN in Settings. Demo values are not live account data.</p></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
+ const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
+ const opened=[...ao.map(x=>({...x,account_label:'AI'})),...mo.map(x=>({...x,account_label:'MATHEMATICS'}))];
+ const history=[...ac.map(x=>({...x,account_label:'AI',status:'CLOSED'})),...mc.map(x=>({...x,account_label:'MATHEMATICS',status:'CLOSED'}))].sort((x,y)=>new Date(y.closed_at||0)-new Date(x.closed_at||0));
+ const equity=Number(A.equity||0)+Number(M.equity||0),start=Number(A.start_equity||100)+Number(M.start_equity||100),realized=Number(A.total_pnl||0)+Number(M.total_pnl||0),ret=start?(equity/start-1)*100:0;
+ const closed=Number(A.closed_count||0)+Number(M.closed_count||0),winRate=closed?(Number(A.win_rate_pct||0)*Number(A.closed_count||0)+Number(M.win_rate_pct||0)*Number(M.closed_count||0))/closed:null;
+ const floating=opened.reduce((sum,x)=>sum+Number(x.unrealized_pnl||0),0);
+ const metric=(label,value)=>'<div class="stat"><b>'+value+'</b><span>'+label+'</span></div>';
+ const tradeRow=x=>{const p=Number(x.unrealized_pnl??x.pnl??0);return '<div class="li" style="align-items:flex-start"><div><b>'+esc(x.symbol)+'</b> <span class="pill tag">'+esc(x.account_label)+'</span><small>'+esc(x.direction||'–')+' · Entry '+fp(x.entry)+' · '+(x.status==='CLOSED'?'Exit '+fp(x.exit_price):'Live '+fp(x.price))+'</small><small>'+(x.status==='CLOSED'?dt(x.closed_at):'Opened '+dt(x.opened_at))+'</small></div><div style="text-align:right"><b style="color:'+(p>=0?'#0B7A47':'#B4232A')+'">'+(p>0?'+':'')+p.toFixed(2)+'</b><small>'+(x.status==='CLOSED'?'Realized':'Unrealized')+' P&L</small></div></div>'};
+ h+='<div class="card"><h2>Combined Paper Trading</h2><div class="stats">'+metric('Total equity','$'+fp(equity))+metric('Return',(ret>=0?'+':'')+ret.toFixed(2)+'%')+metric('Realized P&L',(realized>=0?'+$':'-$')+Math.abs(realized).toFixed(2))+metric('Unrealized P&L',(floating>=0?'+$':'-$')+Math.abs(floating).toFixed(2))+metric('Closed trades',String(closed))+metric('Win rate',winRate==null?'–':winRate.toFixed(1)+'%')+'</div><p class="warn">Combined display only. Each account retains separate capital, risk settings and records. Unrealized P&L is estimated from Binance last price; funding and fees may differ.</p></div>';
+ const acct=(name,p,note)=>'<div class="card"><h2>'+name+'</h2><div class="stats">'+metric('Equity','$'+fp(p.equity))+metric('Return',p.return_pct==null?'–':p.return_pct+'%')+metric('Win rate',p.win_rate_pct==null?'–':p.win_rate_pct+'%')+'</div><div class="li"><span>Open trades</span><b>'+(p.open_trades||[]).length+'</b></div><div class="li"><span>Closed trades</span><b>'+Number(p.closed_count||0)+'</b></div><div class="li"><span>Automation</span><b>OFF</b></div><p class="warn">'+note+'</p></div>';
+ h+='<div class="g g2">'+acct('AI Paper Trading',A,'Gemini shared internal cap: 18 automatic + 2 manual per quota day.')+acct('Mathematics Paper Trading',M,'Mathematics Engine; no AI API usage.')+'</div>';
+ h+='<div class="card"><h2>Open Trading — Both Accounts</h2>'+(opened.length?opened.map(tradeRow).join(''):'<p class="warn">No open paper trades.</p>')+'</div>';
+ h+='<div class="card"><h2>Recent Profit / Loss History</h2>'+(history.length?history.slice(0,40).map(tradeRow).join(''):'<p class="warn">No recent closed trades returned.</p>')+'<p class="warn">The current dashboard API returns up to 20 closed trades per account. Older-history pagination still needs a backend update.</p></div>';
+ h+='<div class="card"><h2>Binance USDT-M Futures — Top 100 Live Prices</h2><div class="row"><span class="chip"><i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?'Binance live':'Connecting to Binance')+'</span><span class="chip">Updated '+(L.ts?new Date(L.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'}):'–')+'</span><span class="chip">Ranked by 24h quote volume</span></div><div id="homecoins"></div></div><p class="warn">Paper trading only. No real Binance orders.</p>';
+ return h
+}
 function vTrade(){
  const d=S.data;let h=accountPicker()+banner();
  if(S.loading&&!d)return h+sk();
@@ -183,14 +190,22 @@ function render(){
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
 function go(k){S.tab=k;render();window.scrollTo(0,0)}
+async function fetchAccount(id){
+ const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
+ const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));return j
+}
 async function load(){
  const c=S.cfg;
- if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.demo=true;S.err=null;S.loading=false;render();return}
+ if(!c.url||!c.anon||!c.pin){S.data=DEMO;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
  S.demo=false;
- try{const r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:S.accountId})});
-  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));S.data=j;S.err=null}
- catch(e){S.err=String(e.message||e)}
- S.loading=false;render()}
+ try{
+  const [ai,math]=await Promise.all([fetchAccount(2),fetchAccount(3)]);
+  S.overview={ai,math};
+  S.data=S.accountId===2?ai:S.accountId===3?math:await fetchAccount(S.accountId);
+  S.err=null;
+ }catch(e){S.err=String(e.message||e);S.overview=null}
+ S.loading=false;render()
+}
 function saveCfg(test){
  const next={url:$('#cu').value.trim(),anon:$('#ca').value.trim(),pin:$('#cp').value,chatOn:$('#cc').checked};
  S.cfg=next;
@@ -266,22 +281,23 @@ function startLive(){
  }catch(e){startPoll()}
 }
 setInterval(()=>{if(L.ts&&Date.now()-L.ts>15000){L.st='reconnecting';startPoll()}},5000);
-function vMarkets(){return '<div class="card"><h2>'+t('markets')+' <span id="lst" class="chip" style="font-size:13px;padding:4px 10px"></span></h2><input type="text" id="mq" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="'+esc(t('mSearch'))+'" oninput="S.mq=this.value;updLive()" value="'+esc(S.mq||'')+'"><div class="q"><button class="'+(S.mt!=='all'?'a':'')+'" onclick="setMt(\'top\')">Top 28</button><button class="'+(S.mt==='all'?'a':'')+'" onclick="setMt(\'all\')">All coins</button></div><div id="mlist"></div><p class="warn" id="msrc"></p><p class="warn">'+t('mNote')+'</p></div>'}
+function vMarkets(){return '<div class="card"><h2>'+t('markets')+' <span id="lst" class="chip" style="font-size:13px;padding:4px 10px"></span></h2><input type="text" id="mq" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="'+esc(t('mSearch'))+'" oninput="S.mq=this.value;updLive()" value="'+esc(S.mq||'')+'"><div class="q"><button class="'+(S.mt!=='all'?'a':'')+'" onclick="setMt(\'top\')">Top 100</button><button class="'+(S.mt==='all'?'a':'')+'" onclick="setMt(\'all\')">All coins</button></div><div id="mlist"></div><p class="warn" id="msrc"></p><p class="warn">'+t('mNote')+'</p></div>'}
 const pc=x=>'<small style="color:'+(x.chg>=0?'#0B7A47':'#B4232A')+'">'+(x.chg>=0?'+':'')+x.chg.toFixed(2)+'%</small>';
 function updLive(){
- const ck=$('#clk');if(ck)ck.textContent=new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
- const st=$('#lst');if(st)st.innerHTML='<i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?t('mLive'):L.st==='error'?t('mErr'):t('mConn'))+(L.ts?' · '+new Date(L.ts).toLocaleTimeString('en-GB'):'');
- const ms=$('#msrc');if(ms)ms.textContent=S.mt==='all'?'All Binance USDT futures coins, sorted by 24h volume.':(CG&&CG.l?'Top 28 by market cap (CoinGecko ranking; only coins that have Binance USDT futures).':'Top 28 large-cap coins (preset list, because the live market-cap ranking is unavailable). Times use your phone time zone.');
+ const ck=$('#clk');if(ck)ck.textContent=new Date().toLocaleString('en-GB',{timeZone:'Asia/Colombo',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+ const st=$('#lst');if(st)st.innerHTML='<i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?t('mLive'):L.st==='error'?t('mErr'):t('mConn'))+(L.ts?' · '+new Date(L.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'}):'');
+ const ms=$('#msrc');if(ms)ms.textContent=S.mt==='all'?'All Binance USDT futures coins, sorted by 24h volume.':(CG&&CG.l?'Top 100 Binance USDT futures contracts ranked by 24h quote volume. Times use Asia/Colombo.':'Top 28 large-cap coins (preset list, because the live market-cap ranking is unavailable). Times use your phone time zone.');
  const sp=$('#strip');if(sp)sp.innerHTML=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT'].map(s=>{const x=L.map[s];return '<span class="chip" onclick="openAn(\''+s+'\')"><b>'+s.replace('USDT','')+'</b> '+(x?'<span class="px '+(x.d>0?'up':x.d<0?'dn':'')+'">'+fp(x.p)+'</span> '+pc(x):'…')+'</span>'}).join('');
  const shp=$('#shp');if(shp&&S.an){const x=L.map[S.an.sym];shp.innerHTML=x?fp(x.p)+' '+pc(x):''}
- const ml=$('#mlist');if(ml){const q=(S.mq||'').trim().toUpperCase();const rk=S.mt!=='all'&&!q;const a=rk?topList().map(s=>[s,L.map[s]]):Object.entries(L.map).filter(e=>!q||e[0].includes(q)).sort((x,y)=>y[1].q-x[1].q).slice(0,q?60:40);
+ const home=$('#homecoins');if(home){const a=topList();home.innerHTML=a.length?a.map((s,i)=>{const x=L.map[s];return '<div class="li"><div><b>#'+(i+1)+' '+esc(s)+'</b><small>24h volume '+fm(x.q)+'</small></div><div style="text-align:right"><b>'+fp(x.p)+'</b>'+pc(x)+'</div></div>'}).join(''):'<p class="warn">Waiting for Binance live prices.</p>'}
+ const ml=$('#mlist');if(ml){const q=(S.mq||'').trim().toUpperCase();const rk=S.mt!=='all'&&!q;const a=rk?topList().map(s=>[s,L.map[s]]):Object.entries(L.map).filter(e=>!q||e[0].includes(q)).sort((x,y)=>y[1].q-x[1].q).slice(0,100);
   ml.innerHTML=a.length?a.map((e,i)=>{const s=e[0],x=e[1];return '<div class="li" onclick="openAn(\''+s+'\')" style="cursor:pointer"><div><b>'+(rk?'<span style="color:var(--mute);font-weight:500;font-size:13px">#'+(i+1)+'</span> ':'')+esc(s.replace('USDT',''))+'</b><small>Vol '+fm(x.q)+'</small></div><div style="text-align:right"><span class="px '+(x.d>0?'up':x.d<0?'dn':'')+'"><b>'+fp(x.p)+'</b></span>'+pc(x)+'</div></div>'}).join(''):'<p class="warn">'+(L.st==='live'?t('none'):t('mConn'))+'</p>'}
 }
 const PRESET=['BTC','ETH','XRP','BNB','SOL','TRX','DOGE','ADA','HYPE','LINK','XLM','BCH','AVAX','SUI','LTC','TON','HBAR','DOT','UNI','AAVE','NEAR','ETC','ICP','APT','ONDO','TAO','ARB','FIL'];
 const BAD=new Set(['USDT','USDC','DAI','FDUSD','USDE','TUSD','USDS','PYUSD','USD1','BUSD','USDD','GUSD','WBTC','WETH','STETH','WSTETH','WEETH','WBETH','CBBTC','BSC-USD']);
 let CG=ls('top',null);S.mt='top';
 function setMt(v){S.mt=v;render()}
-function topList(){const src=(CG&&CG.l)||PRESET,out=[];for(const b of src){if(BAD.has(b))continue;const s=b+'USDT';if(L.map[s]&&out.indexOf(s)<0)out.push(s);if(out.length>=28)break}return out}
+function topList(){return Object.entries(L.map).filter(([s])=>s.endsWith('USDT')&&!BAD.has(s.slice(0,-4))).sort((a,b)=>Number(b[1].q||0)-Number(a[1].q||0)).slice(0,100).map(([s])=>s)}
 async function loadCG(){if(CG&&Date.now()-CG.t<36e5)return;try{const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false');if(!r.ok)return;const a=await r.json();if(!Array.isArray(a)||a.length<20)return;CG={t:Date.now(),l:a.map(x=>String(x.symbol).toUpperCase())};sv('top',CG)}catch(e){}}
 loadCG();setInterval(loadCG,36e5);
 setInterval(updLive,1000);
