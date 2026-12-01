@@ -169,7 +169,7 @@ function vHome(){
  h+='<div class="card"><h2>Combined Paper Trading</h2><div class="stats">'+metric('Total equity','$'+fp(equity))+metric('Return',(ret>=0?'+':'')+ret.toFixed(2)+'%')+metric('Realized P&L',(realized>=0?'+$':'-$')+Math.abs(realized).toFixed(2))+metric('Unrealized P&L',(floating>=0?'+$':'-$')+Math.abs(floating).toFixed(2))+metric('Closed trades',String(closed))+metric('Win rate',winRate==null?'–':winRate.toFixed(1)+'%')+'</div><p class="warn">Combined display only. Each account retains separate capital, risk settings and records. Unrealized P&L is estimated from Binance last price; funding and fees may differ.</p></div>';
  const acct=(name,p,note)=>'<div class="card"><h2>'+name+'</h2><div class="stats">'+metric('Equity','$'+fp(p.equity))+metric('Return',p.return_pct==null?'–':p.return_pct+'%')+metric('Win rate',p.win_rate_pct==null?'–':p.win_rate_pct+'%')+'</div><div class="li"><span>Open trades</span><b>'+(p.open_trades||[]).length+'</b></div><div class="li"><span>Closed trades</span><b>'+Number(p.closed_count||0)+'</b></div><div class="li"><span>Automation</span><b>OFF</b></div><p class="warn">'+note+'</p></div>';
  h+='<div class="g g2">'+acct('AI Paper Trading',A,'Gemini shared internal cap: 18 automatic + 2 manual per quota day.')+acct('Mathematics Paper Trading',M,'Mathematics Engine; no AI API usage.')+'</div>';
- h+='<div class="card"><h2>Mathematics Engine — Safe Integration Test</h2><p class="warn">Runs live candle and indicator refresh plus a read-only Mathematics analysis. It does not save a signal, open a paper trade, use Gemini, or place a real order.</p><div class="row"><button class="btn" id="mathTestBtn" onclick="testMathDryRun()">Run Mathematics dry-run</button><span id="mathTestStatus" class="chip">Not tested</span></div></div>';
+ h+='<div class="card"><h2>Mathematics Engine — Safe Integration Test</h2><p class="warn">Runs live candle and indicator refresh plus a read-only Mathematics analysis. It does not save a signal, open a paper trade, use Gemini, or place a real order.</p><div class="row"><button class="btn" id="mathTestBtn" onclick="testMathDryRun()">Run Mathematics dry-run</button><span id="mathTestStatus" class="chip">Not tested</span></div><div id="mathDiagnostics"></div></div>';
  h+='<div class="card"><h2>Open Trading — Both Accounts</h2>'+(opened.length?opened.map(tradeRow).join(''):'<p class="warn">No open paper trades.</p>')+'</div>';
  h+='<div class="card"><h2>Recent Profit / Loss History</h2>'+(history.length?history.slice(0,40).map(tradeRow).join(''):'<p class="warn">No recent closed trades returned.</p>')+'<p class="warn">Showing the latest 100 closed trades per account. Win rate, total P&L and average R use paginated all-time history.</p></div>';
  h+='<div class="card"><h2>Binance USDT-M Futures — Top 100 Live Prices</h2><div class="row"><span class="chip"><i class="dot '+(L.st==='live'?'on':'')+'"></i>'+(L.st==='live'?'Binance live':'Connecting to Binance')+'</span><span class="chip">Updated '+(L.ts?new Date(L.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'}):'–')+'</span><span class="chip">Ranked by 24h quote volume</span></div><div id="homecoins"></div></div><p class="warn">Paper trading only. No real Binance orders.</p>';
@@ -210,9 +210,9 @@ async function fetchAccount(id){
  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));return j
 }
 async function testMathDryRun(){
- const c=S.cfg,btn=$('#mathTestBtn'),status=$('#mathTestStatus');
+ const c=S.cfg,btn=$('#mathTestBtn'),status=$('#mathTestStatus'),panel=$('#mathDiagnostics');
  if(!(c.url&&c.anon&&c.pin)){if(status)status.textContent='Enter Dashboard settings first';return}
- if(btn)btn.disabled=true;if(status)status.textContent='Refreshing candles and indicators…';
+ if(btn)btn.disabled=true;if(status)status.textContent='Refreshing candles and indicators…';if(panel)panel.innerHTML='';
  try{
   const r=await fetch(base()+'/functions/v1/math-signal-producer-v1-draft',{
    method:'POST',
@@ -221,9 +221,18 @@ async function testMathDryRun(){
   });
   const j=await r.json();
   if(!r.ok||!j.ok)throw new Error(j.error||j.reason||('HTTP '+r.status));
-  const d=j.proposed_signal||{};
-  const result=j.decision==='WAIT'?'WAIT — '+(j.reason||'insufficient validated data'):j.decision+' — score '+(d.reasons?.scores?.[j.decision.toLowerCase()]??'–')+'/100';
+  const m=j.mathematics||j.proposed_signal?.reasons||{};
+  const scores=m.scores||j.scores||{};
+  const components=m.components||{};
+  const dq=m.dataQuality||j.data_quality||{};
+  const reasons=m.reasons||j.reasons||[];
+  const tags=m.riskTags||j.risk_tags||[];
+  const scoreRows=Object.entries(components).map(([name,v])=>'<div class="li"><span>'+esc(name)+' <small>'+esc(v.note||'')+'</small></span><b>LONG '+Number(v.long||0).toFixed(1)+' / SHORT '+Number(v.short||0).toFixed(1)+' · '+Number(v.max||0)+'</b></div>').join('');
+  const missing=(dq.missing||j.missing||[]).map(esc).join(', ')||'None';
+  const reasonRows=reasons.map(x=>'<li>'+esc(x)+'</li>').join('');
+  const result=j.decision==='WAIT'?'WAIT — '+(j.reason||'insufficient validated data'):j.decision+' — score '+(scores[j.decision.toLowerCase()]??'–')+'/100';
   if(status)status.textContent=result+' · no database write';
+  if(panel)panel.innerHTML='<div class="li"><b>Overall score</b><b>LONG '+Number(scores.long||0).toFixed(1)+' / SHORT '+Number(scores.short||0).toFixed(1)+' / 100</b></div><div class="li"><b>Data quality</b><b>'+(dq.ready?'READY':'NOT READY')+'</b></div><div class="li"><span>Missing evidence</span><b>'+missing+'</b></div><div class="li"><span>Validated timeframes</span><b>'+esc((j.diagnostics?.validatedTimeframes||[]).join(', ')||'Not reported')+'</b></div><h3>8 Mathematics Engines</h3>'+(scoreRows||'<p class="warn">Component scores were not returned.</p>')+'<h3>WAIT / risk reasons</h3><ul>'+reasonRows+'</ul><p class="warn">Risk tags: '+(tags.map(esc).join(', ')||'None')+' · Loss samples: '+Number(dq.lossSamples??j.diagnostics?.lossSamples??0)+' · Loss learning: '+(dq.lossLearningApplied?'Applied':'Not applied')+'</p>';
  }catch(e){if(status)status.textContent='Test failed: '+String(e.message||e)}
  finally{if(btn)btn.disabled=false}
 }
