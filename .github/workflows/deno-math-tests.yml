@@ -1,0 +1,39 @@
+name: Draft Mathematics Deno Tests
+
+on:
+  push:
+    branches:
+      - dashboard-fixes-draft
+    paths:
+      - ".github/workflows/deno-math-tests.yml"
+      - "supabase/functions/_shared/math-engine.ts"
+      - "supabase/functions/combine-signal-v17-draft/**"
+      - "supabase/functions/tests/math-engine-test.ts"
+      - "supabase/functions/tests/math-preview-test.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: draft-math-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deno-tests:
+    name: Deno mathematics tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout draft branch
+        uses: actions/checkout@v4
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Show Deno version
+        run: deno --version
+
+      - name: Run mathematics engine tests
+        run: deno test --no-check=false supabase/functions/tests/math-engine-test.ts supabase/functions/tests/math-preview-test.ts
