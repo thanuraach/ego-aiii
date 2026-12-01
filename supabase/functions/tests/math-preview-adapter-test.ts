@@ -148,3 +148,12 @@ Deno.test("MA-09 candle volume is not represented as order-book liquidity", () =
   assertEquals(result.input.volumeRatio, 2);
   assertEquals(result.input.candleOrder, "newest_to_oldest");
 });
+
+Deno.test("MA-10 only stored pre-trade risk tags are passed through as learning tags",()=>{
+  const result=buildMathInputFromSnapshots(source({losingTrades:[
+    {direction:"LONG",pnl:-3,exit_reason:"SL",closed_at:"2026-11-30T00:00:00Z",risk_tags:["overbought","weak_volume_confirmation"]}
+  ]}));
+  assert(result.ok);
+  assertEquals(result.input.last100Losses[0].reason_tags,["overbought","weak_volume_confirmation"]);
+  assertEquals(result.diagnostics.lossReasonTagsAvailable,true);
+});
