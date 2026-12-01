@@ -232,7 +232,7 @@ function render(){
  const V={home:vHome,markets:vMarkets,news:vNews,trade:vTrade,chat:vChat,tools:vTools,settings:vSet};
  $('#app').innerHTML=V[S.tab]();updLive();
  const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
-function go(k){S.tab=k;render();window.scrollTo(0,0)}
+function go(k){S.tab=k;render();window.scrollTo(0,0);if(k==='news'&&!S.news&&!S.newsLoading)loadNews()}
 function toggleDemo(){S.demoView=!S.demoView;if(S.demoView){S.data=DEMO}else if(S.demo){S.data=null}else{S.loading=true;load()}render()}
 async function fetchAccount(id){
  const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data-v11-draft',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
