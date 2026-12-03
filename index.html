@@ -544,7 +544,7 @@ async function pcPollLatest(){
   const r=await fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+PC.symbol+'&interval='+PC.interval+'&limit=2',{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const a=await r.json();if(!Array.isArray(a)||!a.length)return;
-  a.forEach(k=>{const v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]},last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else{PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}});
+  const k=a[a.length-1],v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]},last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else if(!last||v.t>last.t){PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}
   pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
  }catch(e){const st=document.getElementById('pcStatus');if(st)st.textContent='Live feed reconnecting…'}
 }
