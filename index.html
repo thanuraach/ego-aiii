@@ -520,6 +520,7 @@ function proChartCard(){
 }
 function setPCSymbol(s){if(!['BTCUSDT','ETHUSDT'].includes(s))return;PC.symbol=s;PC.lastKey='';render()}
 function setPCInterval(v){if(!PC_TF.includes(v))return;PC.interval=v;PC.lastKey='';render()}
+function pcUpsertCandle(v){const i=PC.candles.findIndex(c=>c.t===v.t);if(i>=0)PC.candles[i]=v;else if(!PC.candles.length||v.t>PC.candles[PC.candles.length-1].t){PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}}
 function pcEma(vals,period){const out=[];const k=2/(period+1);let e=null;for(const v of vals){e=e===null?v:v*k+e*(1-k);out.push(e)}return out}
 function pcDraw(){
  const cv=document.getElementById('pcCanvas');if(!cv||!PC.candles.length)return;
@@ -544,7 +545,7 @@ async function pcPollLatest(){
   const r=await fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+PC.symbol+'&interval='+PC.interval+'&limit=2',{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const a=await r.json();if(!Array.isArray(a)||!a.length)return;
-  const k=a[a.length-1],v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]},last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else if(!last||v.t>last.t){PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}
+  const k=a[a.length-1],v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]};pcUpsertCandle(v)
   pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
  }catch(e){const st=document.getElementById('pcStatus');if(st)st.textContent='Live feed reconnecting…'}
 }
@@ -558,11 +559,11 @@ async function initProChart(){
   const url='https://fapi.binance.com/fapi/v1/klines?symbol='+PC.symbol+'&interval='+PC.interval+'&limit=200';
   const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance candles HTTP '+r.status);
   const a=await r.json();if(!Array.isArray(a)||!a.length)throw new Error('No candle data returned');
-  PC.candles=a.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));pcDraw();
+  PC.candles=Array.from(new Map(a.map(k=>{const v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]};return [v.t,v]})).values()).sort((a,b)=>a.t-b.t).slice(-200);pcDraw();
   if(!PC.poll)PC.poll=setInterval(pcPollLatest,3000);
   const ws=new WebSocket('wss://fstream.binance.com/ws/'+PC.symbol.toLowerCase()+'@kline_'+PC.interval);PC.ws=ws;
   ws.onopen=()=>{if(PC.ws!==ws)return;if(status)status.textContent='LIVE · Binance Futures';if(dot)dot.classList.add('on')};
-  ws.onmessage=e=>{try{if(PC.ws!==ws)return;const k=JSON.parse(e.data).k;if(!k)return;const v={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};const last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else{PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'})}catch(_){}};
+  ws.onmessage=e=>{try{if(PC.ws!==ws)return;const k=JSON.parse(e.data).k;if(!k)return;const v={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};pcUpsertCandle(v);pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'})}catch(_){}};
   ws.onerror=()=>{if(PC.ws===ws){if(status)status.textContent='Live feed reconnecting…';if(dot)dot.classList.remove('on')}};
   ws.onclose=()=>{if(PC.ws===ws){PC.ws=null;if(status)status.textContent='Reconnecting to Binance…';if(dot)dot.classList.remove('on');if(document.getElementById('pcCanvas'))PC.retry=setTimeout(()=>{PC.lastKey='';initProChart()},3000)}};
   if(err)err.textContent='Live Binance Futures candles + 3-second REST fallback · EMA 9 / 21 / 20 / 50 / 200 · No API key. Visual only; signals and paper trades are untouched.';
