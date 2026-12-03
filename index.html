@@ -122,8 +122,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function ls(k,d){try{const v=localStorage.getItem('ego_'+k);return v?JSON.parse(v):d}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}}
 const savedCfg=ls('cfg',{});
-// Security migration: remove any previously persisted dashboard PIN. It must be re-entered after a page reload.
-if(savedCfg&&Object.prototype.hasOwnProperty.call(savedCfg,'pin')){delete savedCfg.pin;sv('cfg',savedCfg)}
+// A user may opt in to remembering the dashboard PIN on this device.
+
 const S={lang:'en',tab:'home',accountId:3,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null,geminiManualStatus:null,geminiManualResult:ls('geminiManualResult',null)};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
@@ -247,7 +247,7 @@ async function runEmaPreview(){
 }
 function vSet(){
  const c=S.cfg;
- return '<div class="card"><h2>'+t('settings')+'</h2><label>'+t('url')+'</label><input type="url" id="cu" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||'')+'"><label>'+t('anon')+'</label><input type="password" id="ca" value="'+esc(c.anon||'')+'"><label>'+t('pin')+'</label><input type="password" id="cp" value="'+esc(c.pin||'')+'"><p class="warn">AI Chat: Not connected — the Supabase ai-chat Edge Function is not deployed.</p><div class="row"><button class="btn" onclick="saveCfg()">'+t('save')+'</button><button class="btn o" onclick="saveCfg(true)">'+t('test')+'</button></div><p class="warn" id="cs"></p></div>'}
+ return '<div class="card"><h2>'+t('settings')+'</h2><label>'+t('url')+'</label><input type="url" id="cu" placeholder="https://xxxx.supabase.co" value="'+esc(c.url||'')+'"><label>'+t('anon')+'</label><input type="password" id="ca" value="'+esc(c.anon||'')+'"><label>'+t('pin')+'</label><input type="password" id="cp" value="'+esc(c.pin||'')+'"><label style="display:flex;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="rememberPin" checked> Remember PIN on this device</label><p class="warn">When enabled, the Dashboard PIN is saved in this browser on this device so you do not need to enter it each time. Do not enable this on a shared device. AI Chat: Not connected — the Supabase ai-chat Edge Function is not deployed.</p><div class="row"><button class="btn" onclick="saveCfg()">'+t('save')+'</button><button class="btn o" onclick="saveCfg(true)">'+t('test')+'</button></div><p class="warn" id="cs"></p></div>'}
 
 function vNews(){
  const n=S.news, sources=n&&n.sources||[], entries=n&&n.entries||[];
@@ -357,16 +357,17 @@ async function load(){
  S.loading=false;render();if(S.tab==='trade'&&S.accountId===2&&!S.demoView)loadGeminiManualStatus()
 }
 function saveCfg(test){
+ const remember=$('#rememberPin')?.checked===true;
  const next={url:$('#cu').value.trim(),anon:$('#ca').value.trim(),pin:$('#cp').value};
  S.cfg=next;
- // Persist only the public project URL/key and chat toggle. Never persist the dashboard PIN.
- sv('cfg',{url:next.url,anon:next.anon});
+ // Store the PIN only when the user opts in to remembering it on this device.
+ sv('cfg',remember?{url:next.url,anon:next.anon,pin:next.pin}:{url:next.url,anon:next.anon});
  if(test&&!(next.url&&next.anon&&next.pin)){const el=$('#cs');if(el)el.textContent='Enter the Supabase URL, public API key, and dashboard PIN before testing.';return}
  const el=$('#cs');if(el)el.textContent=test?'Testing connection…':'Saving settings…';
  S.loading=true;
  load().then(()=>{const result=$('#cs');if(!result)return;
   if(test)result.textContent=S.err?(t('err')+' '+S.err):(S.demo?'Not connected: demo data is being shown.':t('ok'));
-  else result.textContent=S.err?('Settings saved, but dashboard connection failed: '+S.err):'Settings saved. Dashboard PIN is kept only in this page session.';
+  else result.textContent=S.err?('Settings saved, but dashboard connection failed: '+S.err):(remember?'Settings saved. Dashboard PIN will be remembered on this device.':'Settings saved. Dashboard PIN will be used only for this page session.');
  });
 }
 function ask(k){$('#msg').value=t(k);send()}
