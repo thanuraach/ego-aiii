@@ -538,23 +538,35 @@ function pcDraw(){
  const last=data[data.length-1],first=data[0],chg=first.o?(last.c-first.o)/first.o*100:0;
  const price=document.getElementById('pcPrice'),change=document.getElementById('pcChange');if(price)price.textContent=last.c.toLocaleString('en-US',{maximumFractionDigits:last.c<1?7:2});if(change){change.textContent=(chg>=0?'+':'')+chg.toFixed(2)+'% across visible candles';change.style.color=chg>=0?'#087A60':'#B8324A'}
 }
+async function pcPollLatest(){
+ if(!document.getElementById('pcCanvas'))return;
+ try{
+  const r=await fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+PC.symbol+'&interval='+PC.interval+'&limit=2',{cache:'no-store'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const a=await r.json();if(!Array.isArray(a)||!a.length)return;
+  a.forEach(k=>{const v={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]},last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else{PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}});
+  pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
+ }catch(e){const st=document.getElementById('pcStatus');if(st)st.textContent='Live feed reconnecting…'}
+}
 async function initProChart(){
  const cv=document.getElementById('pcCanvas');if(!cv)return;
  const key=PC.symbol+'|'+PC.interval;if(PC.lastKey===key&&(PC.ws||PC.loading)){pcDraw();return}
- PC.lastKey=key;PC.loading=true;PC.error='';if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
+ PC.lastKey=key;PC.loading=true;PC.error='';if(PC.retry){clearTimeout(PC.retry);PC.retry=null}if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
  const status=document.getElementById('pcStatus'),dot=document.getElementById('pcDot'),err=document.getElementById('pcError');
- if(status)status.textContent='Loading '+PC.symbol+' '+PC.interval+'…';
+ if(status)status.textContent='Loading Binance live data…';
  try{
   const url='https://fapi.binance.com/fapi/v1/klines?symbol='+PC.symbol+'&interval='+PC.interval+'&limit=200';
-  const r=await fetch(url);if(!r.ok)throw new Error('Binance candles HTTP '+r.status);
-  const a=await r.json();PC.candles=a.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));pcDraw();
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Binance candles HTTP '+r.status);
+  const a=await r.json();if(!Array.isArray(a)||!a.length)throw new Error('No candle data returned');
+  PC.candles=a.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));pcDraw();
+  if(!PC.poll)PC.poll=setInterval(pcPollLatest,3000);
   const ws=new WebSocket('wss://fstream.binance.com/ws/'+PC.symbol.toLowerCase()+'@kline_'+PC.interval);PC.ws=ws;
-  ws.onopen=()=>{if(status)status.textContent='LIVE · Binance';if(dot)dot.classList.add('on')};
-  ws.onmessage=e=>{try{const k=JSON.parse(e.data).k;if(!k)return;const v={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};const last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else{PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'})}catch(_){}};
-  ws.onerror=()=>{if(status)status.textContent='Reconnecting…';if(dot)dot.classList.remove('on')};
-  ws.onclose=()=>{if(PC.ws===ws){if(status)status.textContent='Connection closed · refresh chart';if(dot)dot.classList.remove('on')}};
-  if(err)err.textContent='EMA 9 / 21 / 20 / 50 / 200 · Live candle + volume · Visual analysis only. No API key, no signal changes, no paper or real orders.';
- }catch(e){PC.error=String(e.message||e);if(status)status.textContent='Data unavailable';if(err)err.textContent=PC.error+' · Check network and reload the Dashboard.';if(dot)dot.classList.remove('on')}
+  ws.onopen=()=>{if(PC.ws!==ws)return;if(status)status.textContent='LIVE · Binance Futures';if(dot)dot.classList.add('on')};
+  ws.onmessage=e=>{try{if(PC.ws!==ws)return;const k=JSON.parse(e.data).k;if(!k)return;const v={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v};const last=PC.candles[PC.candles.length-1];if(last&&last.t===v.t)PC.candles[PC.candles.length-1]=v;else{PC.candles.push(v);if(PC.candles.length>200)PC.candles.shift()}pcDraw();const u=document.getElementById('pcUpdated');if(u)u.textContent='Updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'})}catch(_){}};
+  ws.onerror=()=>{if(PC.ws===ws){if(status)status.textContent='Live feed reconnecting…';if(dot)dot.classList.remove('on')}};
+  ws.onclose=()=>{if(PC.ws===ws){PC.ws=null;if(status)status.textContent='Reconnecting to Binance…';if(dot)dot.classList.remove('on');if(document.getElementById('pcCanvas'))PC.retry=setTimeout(()=>{PC.lastKey='';initProChart()},3000)}};
+  if(err)err.textContent='Live Binance Futures candles + 3-second REST fallback · EMA 9 / 21 / 20 / 50 / 200 · No API key. Visual only; signals and paper trades are untouched.';
+ }catch(e){PC.error=String(e.message||e);if(status)status.textContent='Live data unavailable';if(err)err.textContent=PC.error+' · Check network and reload the Dashboard.';if(dot)dot.classList.remove('on');if(document.getElementById('pcCanvas'))PC.retry=setTimeout(()=>{PC.lastKey='';initProChart()},5000)}
  finally{PC.loading=false}
 }
 
