@@ -12,6 +12,15 @@ async function signed(path:string,method:"GET"|"POST",values:Record<string,strin
  const data=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,data};
 }
 const n=(x:unknown)=>Number(x);
+function binanceFailure(stage:string,r:any){return new Error(stage+":HTTP_"+String(r?.status??"NA")+":CODE_"+String(r?.data?.code??"NA")+":"+String(r?.data?.msg??"no Binance message"));}
+async function verifyProtection(symbol:string,ids:number[],key:string,secret:string){
+ const r=await signed("/fapi/v1/openAlgoOrders","GET",{symbol},key,secret);
+ if(!r.ok)throw binanceFailure("OPEN_ALGO_ORDERS_VERIFY_FAILED",r);
+ const rows=Array.isArray(r.data)?r.data:[];
+ const active=ids.map(id=>rows.find((a:any)=>String(a.algoId)===String(id)&&String(a.algoStatus).toUpperCase()==="NEW"));
+ if(active.some(x=>!x))throw new Error("PROTECTION_NOT_ACTIVE_ON_BINANCE:"+ids.filter((id,i)=>!active[i]).join(","));
+ return active;
+}
 const floorStep=(v:number,step:number)=>Math.floor((v+1e-12)/step)*step;
 const fmt=(v:number,precision:number)=>{const fixed=v.toFixed(Math.min(precision,12));return fixed.includes(".")?fixed.replace(/0+$/,"").replace(/\.$/,""):fixed;};
 function validLevels(s:any){
@@ -35,6 +44,12 @@ async function manageOpenTrades(db:any,key:string,secret:string){
     await db.from("binance_demo_auto_trades").update({status:"CLOSED",details:{...(t.details??{}),phase:"CLOSED_RECONCILED",closed_reconciled_at:new Date().toISOString()}}).eq("id",t.id);
     managed.push({signal_id:t.signal_id,status:"CLOSED_RECONCILED"});continue;
    }
+   const openAudit=await signed("/fapi/v1/openAlgoOrders","GET",{symbol:t.symbol},key,secret);
+   if(!openAudit.ok)throw binanceFailure("OPEN_ALGO_AUDIT_FAILED",openAudit);
+   const activeIds=new Set((Array.isArray(openAudit.data)?openAudit.data:[]).filter((a:any)=>String(a.algoStatus).toUpperCase()==="NEW").map((a:any)=>String(a.algoId)));
+   const audit={sl:!!t.sl_algo_id&&activeIds.has(String(t.sl_algo_id)),tp1:!!t.tp1_algo_id&&activeIds.has(String(t.tp1_algo_id)),tp2:!!t.tp2_algo_id&&activeIds.has(String(t.tp2_algo_id)),checked_at:new Date().toISOString()};
+   await db.from("binance_demo_auto_trades").update({details:{...(t.details??{}),protection_audit:audit,protection_verified:audit.sl&&audit.tp1&&audit.tp2}}).eq("id",t.id);
+   managed.push({signal_id:t.signal_id,status:"PROTECTION_AUDIT",...audit});
    const slCheck=t.sl_algo_id?await signed("/fapi/v1/algoOrder","GET",{algoId:String(t.sl_algo_id)},key,secret):null;
    if(slCheck&&!slCheck.ok)throw new Error("SL_STATUS_CHECK_FAILED");
    if(slCheck&&["TRIGGERED","FINISHED"].includes(String(slCheck.data?.algoStatus??"").toUpperCase())){
@@ -195,15 +210,19 @@ Deno.serve(async(req:Request)=>{
     const actualTp1Qty=floorStep(executed*0.6,step),actualTp2Qty=Number((executed-actualTp1Qty).toFixed(12));
     if(actualTp1Qty<minQty||actualTp2Qty<minQty)throw new Error("FILLED_QTY_TOO_SMALL_FOR_60_40_TP");
     const slOrder=await signed("/fapi/v1/algoOrder","POST",{algoType:"CONDITIONAL",symbol:s.symbol,side:exitSide,type:"STOP_MARKET",triggerPrice:String(sl),workingType:"MARK_PRICE",closePosition:"true",clientAlgoId:("EGO-SL-"+s.id).slice(0,36)},apiKey,apiSecret);
-    if(!slOrder.ok||!slOrder.data?.algoId)throw new Error("STOP_LOSS_PROTECTION_FAILED");
+    if(!slOrder.ok||!slOrder.data?.algoId)throw binanceFailure("STOP_LOSS_PROTECTION_FAILED",slOrder);
+    if(String(slOrder.data?.algoStatus??"").toUpperCase()!=="NEW")throw new Error("STOP_LOSS_NOT_ACTIVE:"+String(slOrder.data?.algoStatus??"UNKNOWN"));
     algoIds.push(n(slOrder.data.algoId));
     const t1Order=await signed("/fapi/v1/algoOrder","POST",{algoType:"CONDITIONAL",symbol:s.symbol,side:exitSide,type:"TAKE_PROFIT_MARKET",triggerPrice:String(tp1),workingType:"MARK_PRICE",quantity:fmt(actualTp1Qty,12),reduceOnly:"true",clientAlgoId:("EGO-T1-"+s.id).slice(0,36)},apiKey,apiSecret);
-    if(!t1Order.ok||!t1Order.data?.algoId)throw new Error("TP1_PROTECTION_FAILED");
+    if(!t1Order.ok||!t1Order.data?.algoId)throw binanceFailure("TP1_PROTECTION_FAILED",t1Order);
+    if(String(t1Order.data?.algoStatus??"").toUpperCase()!=="NEW")throw new Error("TP1_NOT_ACTIVE:"+String(t1Order.data?.algoStatus??"UNKNOWN"));
     algoIds.push(n(t1Order.data.algoId));
     const t2Order=await signed("/fapi/v1/algoOrder","POST",{algoType:"CONDITIONAL",symbol:s.symbol,side:exitSide,type:"TAKE_PROFIT_MARKET",triggerPrice:String(tp2),workingType:"MARK_PRICE",quantity:fmt(actualTp2Qty,12),reduceOnly:"true",clientAlgoId:("EGO-T2-"+s.id).slice(0,36)},apiKey,apiSecret);
-    if(!t2Order.ok||!t2Order.data?.algoId)throw new Error("TP2_PROTECTION_FAILED");
+    if(!t2Order.ok||!t2Order.data?.algoId)throw binanceFailure("TP2_PROTECTION_FAILED",t2Order);
+    if(String(t2Order.data?.algoStatus??"").toUpperCase()!=="NEW")throw new Error("TP2_NOT_ACTIVE:"+String(t2Order.data?.algoStatus??"UNKNOWN"));
     algoIds.push(n(t2Order.data.algoId));
-    await db.from("binance_demo_auto_trades").update({status:"OPEN",qty:executed,fill_price:fill,entry_order_id:order.data.orderId,sl_algo_id:algoIds[0],tp1_algo_id:algoIds[1],tp2_algo_id:algoIds[2],details:{phase:"TP1_TP2_PENDING",fill_price:fill,executed_qty:executed,requested_qty:qty,tp1_qty:actualTp1Qty,tp2_qty_target:actualTp2Qty,sl,tp1,tp2,environment:"BINANCE_FUTURES_DEMO",protection:{sl:true,tp1:true,tp2:true}}}).eq("id",claim.id);
+    const verified=await verifyProtection(s.symbol,algoIds,apiKey,apiSecret);
+    await db.from("binance_demo_auto_trades").update({status:"OPEN",qty:executed,fill_price:fill,entry_order_id:order.data.orderId,sl_algo_id:algoIds[0],tp1_algo_id:algoIds[1],tp2_algo_id:algoIds[2],details:{phase:"TP1_TP2_PENDING",fill_price:fill,executed_qty:executed,requested_qty:qty,tp1_qty:actualTp1Qty,tp2_qty_target:actualTp2Qty,sl,tp1,tp2,environment:"BINANCE_FUTURES_DEMO",protection:{sl:true,tp1:true,tp2:true},protection_verified:true,protection_verified_at:new Date().toISOString(),verified_algo_ids:verified.map((a:any)=>n(a.algoId))}}).eq("id",claim.id);
     results.push({signal_id:s.id,symbol:s.symbol,status:"OPEN_TP1_TP2_PENDING"});
    }catch(e){
     let emergency:any=null;
@@ -226,7 +245,7 @@ Deno.serve(async(req:Request)=>{
      }
     }
     const message=e instanceof Error?e.message:"UNKNOWN_ERROR";
-    await db.from("binance_demo_auto_trades").update({status:entryPlaced?"EMERGENCY_CLOSE_REQUIRED":"FAILED",error:message,details:{emergency_close_attempted:entryPlaced,emergency_close_ok:emergency?.ok??null}}).eq("id",claim.id);
+    await db.from("binance_demo_auto_trades").update({status:entryPlaced?"EMERGENCY_CLOSE_REQUIRED":"FAILED",error:message,details:{failure_stage:message,protection_verified:false,emergency_close_attempted:entryPlaced,emergency_close_ok:emergency?.ok??null}}).eq("id",claim.id);
     results.push({signal_id:s.id,symbol:s.symbol,status:entryPlaced?"EMERGENCY_CLOSE_REQUIRED":"FAILED",error:message});
     if(entryPlaced)break;
    }
