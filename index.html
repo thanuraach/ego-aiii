@@ -509,17 +509,29 @@ function vRes(r){
 }
 
 /* Isolated read-only Binance Futures chart. It never calls trading or signal endpoints. */
-const PC={symbol:'BTCUSDT',interval:'15m',candles:[],ws:null,loading:false,error:'',lastKey:'',reconnect:null};
+const PC={enabled:false,symbol:'BTCUSDT',interval:'15m',candles:[],ws:null,loading:false,error:'',lastKey:'',reconnect:null,poll:null,retry:null};
 const PC_TF=['1m','5m','15m','1h','4h','1d','1w'];
 function proChartCard(){
  const sym=(s)=>PC.symbol===s?'a':'';
- return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Binance Live Chart</h2><p class="warn" style="margin:3px 0 0">USDT-M Perpetual · Read-only market data</p></div><span class="chip"><i id="pcDot" class="dot"></i><span id="pcStatus">Connecting…</span></span></div>'+
+ const toggle='<div class="row" style="margin-top:12px"><button class="btn '+(PC.enabled?'o':'')+'" onclick="setPCEnabled('+(!PC.enabled)+')">Binance Chart '+(PC.enabled?'ON':'OFF')+'</button><span class="chip">'+(PC.enabled?'Chart enabled':'Chart hidden · Manual control')+'</span></div>';
+ if(!PC.enabled)return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">BTC &amp; ETH Candlestick Charts</h2><p class="warn" style="margin:3px 0 0">Binance USDT-M Futures · Read-only live market data</p></div></div>'+toggle+'<p class="warn">Turn ON to load live BTCUSDT or ETHUSDT candles. No API key or trading permission is used.</p></section>';
+ return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">BTC &amp; ETH Candlestick Charts</h2><p class="warn" style="margin:3px 0 0">USDT-M Perpetual · Read-only market data</p></div><span class="chip"><i id="pcDot" class="dot"></i><span id="pcStatus">Connecting…</span></span></div>'+toggle+
  '<div class="q"><button class="'+sym('BTCUSDT')+'" onclick="setPCSymbol(\'BTCUSDT\')">₿ BTCUSDT</button><button class="'+sym('ETHUSDT')+'" onclick="setPCSymbol(\'ETHUSDT\')">◆ ETHUSDT</button></div>'+
  '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:12px 0"><div><div id="pcPrice" style="font-size:27px;font-weight:750;letter-spacing:-.04em">—</div><div id="pcChange" class="warn" style="margin:0">Loading candles…</div></div><span class="chip" id="pcUpdated">Binance Futures</span></div>'+
  '<div class="q">'+PC_TF.map(v=>'<button class="'+(PC.interval===v?'a':'')+'" onclick="setPCInterval(\''+v+'\')">'+v.toUpperCase()+'</button>').join('')+'</div>'+
  '<div style="position:relative;width:100%;height:310px;margin-top:12px"><canvas id="pcCanvas" aria-label="Live candlestick chart with EMA overlays" style="display:block;width:100%;height:100%"></canvas></div>'+
  '<div class="row" style="gap:6px;margin-top:12px">'+[['EMA 9','#1677D2'],['EMA 21','#0FAE83'],['EMA 20','#D99A2B'],['EMA 50','#8B5CF6'],['EMA 200','#E05262']].map(x=>'<span class="chip" style="font-size:12px"><i style="width:8px;height:8px;border-radius:50%;background:'+x[1]+'"></i>'+x[0]+'</span>').join('')+'</div>'+
  '<p id="pcError" class="warn">Live Binance public market data · No API key required. Chart indicators are visual only and do not change EGO AIII signals or paper trades.</p></section>';
+}
+function setPCEnabled(v){
+ PC.enabled=!!v;
+ if(!PC.enabled){
+  if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
+  if(PC.poll){clearInterval(PC.poll);PC.poll=null}
+  if(PC.retry){clearTimeout(PC.retry);PC.retry=null}
+  PC.lastKey='';
+ }else PC.lastKey='';
+ render();
 }
 function setPCSymbol(s){if(!['BTCUSDT','ETHUSDT'].includes(s))return;PC.symbol=s;PC.lastKey='';render()}
 function setPCInterval(v){if(!PC_TF.includes(v))return;PC.interval=v;PC.lastKey='';render()}
@@ -553,7 +565,7 @@ async function pcPollLatest(){
  }catch(e){const st=document.getElementById('pcStatus');if(st)st.textContent='Live feed reconnecting…'}
 }
 async function initProChart(){
- const cv=document.getElementById('pcCanvas');if(!cv)return;
+ const cv=document.getElementById('pcCanvas');if(!PC.enabled||!cv)return;
  const key=PC.symbol+'|'+PC.interval;if(PC.lastKey===key&&(PC.ws||PC.loading)){pcDraw();return}
  PC.lastKey=key;PC.loading=true;PC.error='';if(PC.retry){clearTimeout(PC.retry);PC.retry=null}if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
  const status=document.getElementById('pcStatus'),dot=document.getElementById('pcDot'),err=document.getElementById('pcError');
@@ -973,17 +985,29 @@ function vRes(r){
 }
 
 /* Isolated read-only Binance Futures chart. It never calls trading or signal endpoints. */
-const PC={symbol:'BTCUSDT',interval:'15m',candles:[],ws:null,loading:false,error:'',lastKey:'',reconnect:null};
+const PC={enabled:false,symbol:'BTCUSDT',interval:'15m',candles:[],ws:null,loading:false,error:'',lastKey:'',reconnect:null,poll:null,retry:null};
 const PC_TF=['1m','5m','15m','1h','4h','1d','1w'];
 function proChartCard(){
  const sym=(s)=>PC.symbol===s?'a':'';
- return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Binance Live Chart</h2><p class="warn" style="margin:3px 0 0">USDT-M Perpetual · Read-only market data</p></div><span class="chip"><i id="pcDot" class="dot"></i><span id="pcStatus">Connecting…</span></span></div>'+
+ const toggle='<div class="row" style="margin-top:12px"><button class="btn '+(PC.enabled?'o':'')+'" onclick="setPCEnabled('+(!PC.enabled)+')">Binance Chart '+(PC.enabled?'ON':'OFF')+'</button><span class="chip">'+(PC.enabled?'Chart enabled':'Chart hidden · Manual control')+'</span></div>';
+ if(!PC.enabled)return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">BTC &amp; ETH Candlestick Charts</h2><p class="warn" style="margin:3px 0 0">Binance USDT-M Futures · Read-only live market data</p></div></div>'+toggle+'<p class="warn">Turn ON to load live BTCUSDT or ETHUSDT candles. No API key or trading permission is used.</p></section>';
+ return '<section class="card" id="proChartCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">BTC &amp; ETH Candlestick Charts</h2><p class="warn" style="margin:3px 0 0">USDT-M Perpetual · Read-only market data</p></div><span class="chip"><i id="pcDot" class="dot"></i><span id="pcStatus">Connecting…</span></span></div>'+toggle+
  '<div class="q"><button class="'+sym('BTCUSDT')+'" onclick="setPCSymbol(\'BTCUSDT\')">₿ BTCUSDT</button><button class="'+sym('ETHUSDT')+'" onclick="setPCSymbol(\'ETHUSDT\')">◆ ETHUSDT</button></div>'+
  '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:12px 0"><div><div id="pcPrice" style="font-size:27px;font-weight:750;letter-spacing:-.04em">—</div><div id="pcChange" class="warn" style="margin:0">Loading candles…</div></div><span class="chip" id="pcUpdated">Binance Futures</span></div>'+
  '<div class="q">'+PC_TF.map(v=>'<button class="'+(PC.interval===v?'a':'')+'" onclick="setPCInterval(\''+v+'\')">'+v.toUpperCase()+'</button>').join('')+'</div>'+
  '<div style="position:relative;width:100%;height:310px;margin-top:12px"><canvas id="pcCanvas" aria-label="Live candlestick chart with EMA overlays" style="display:block;width:100%;height:100%"></canvas></div>'+
  '<div class="row" style="gap:6px;margin-top:12px">'+[['EMA 9','#1677D2'],['EMA 21','#0FAE83'],['EMA 20','#D99A2B'],['EMA 50','#8B5CF6'],['EMA 200','#E05262']].map(x=>'<span class="chip" style="font-size:12px"><i style="width:8px;height:8px;border-radius:50%;background:'+x[1]+'"></i>'+x[0]+'</span>').join('')+'</div>'+
  '<p id="pcError" class="warn">Live Binance public market data · No API key required. Chart indicators are visual only and do not change EGO AIII signals or paper trades.</p></section>';
+}
+function setPCEnabled(v){
+ PC.enabled=!!v;
+ if(!PC.enabled){
+  if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
+  if(PC.poll){clearInterval(PC.poll);PC.poll=null}
+  if(PC.retry){clearTimeout(PC.retry);PC.retry=null}
+  PC.lastKey='';
+ }else PC.lastKey='';
+ render();
 }
 function setPCSymbol(s){if(!['BTCUSDT','ETHUSDT'].includes(s))return;PC.symbol=s;PC.lastKey='';render()}
 function setPCInterval(v){if(!PC_TF.includes(v))return;PC.interval=v;PC.lastKey='';render()}
@@ -1017,7 +1041,7 @@ async function pcPollLatest(){
  }catch(e){const st=document.getElementById('pcStatus');if(st)st.textContent='Live feed reconnecting…'}
 }
 async function initProChart(){
- const cv=document.getElementById('pcCanvas');if(!cv)return;
+ const cv=document.getElementById('pcCanvas');if(!PC.enabled||!cv)return;
  const key=PC.symbol+'|'+PC.interval;if(PC.lastKey===key&&(PC.ws||PC.loading)){pcDraw();return}
  PC.lastKey=key;PC.loading=true;PC.error='';if(PC.retry){clearTimeout(PC.retry);PC.retry=null}if(PC.ws){try{PC.ws.close()}catch(_){}PC.ws=null}
  const status=document.getElementById('pcStatus'),dot=document.getElementById('pcDot'),err=document.getElementById('pcError');
