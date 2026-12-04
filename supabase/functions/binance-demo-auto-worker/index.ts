@@ -28,39 +28,6 @@ function validLevels(s:any){
  if(![e,sl,t1,t2].every(Number.isFinite)||Math.min(e,sl,t1,t2)<=0)return false;
  return s.direction==="LONG" ? sl<e&&e<t1&&t1<=t2 : sl>e&&e>t1&&t1>=t2;
 }
-async function cancelStaleEntryOrders(key:string,secret:string){
- const scan=await signed("/fapi/v1/openOrders","GET",{},key,secret);
- if(!scan.ok||!Array.isArray(scan.data))throw binanceFailure("OPEN_ORDERS_STALE_SCAN_FAILED",scan);
- const results:any[]=[];
- const candidates=scan.data.filter((o:any)=>
-  String(o.status).toUpperCase()==="NEW" &&
-  ["LIMIT","LIMIT_MAKER"].includes(String(o.type??o.origType??"").toUpperCase()) &&
-  String(o.reduceOnly).toLowerCase()!=="true" &&
-  String(o.closePosition).toLowerCase()!=="true" &&
-  String(o.clientOrderId??"").startsWith("EGOAI-") &&
-  n(o.price)>0
- );
- for(const o of candidates){
-  try{
-   const pos=await signed("/fapi/v2/positionRisk","GET",{symbol:o.symbol},key,secret);
-   if(!pos.ok)throw binanceFailure("STALE_ORDER_POSITION_CHECK_FAILED",pos);
-   const p=Array.isArray(pos.data)?pos.data.find((x:any)=>x.symbol===o.symbol):null;
-   if(Math.abs(n(p?.positionAmt??0))>0){results.push({symbol:o.symbol,order_id:o.orderId,status:"SKIPPED_POSITION_OPEN"});continue;}
-   const ticker=await fetch(BASE+"/fapi/v1/ticker/price?symbol="+encodeURIComponent(o.symbol)).then(async x=>({ok:x.ok,data:await x.json()}));
-   const market=n(ticker.data?.price),orderPrice=n(o.price);
-   if(!ticker.ok||!Number.isFinite(market)||market<=0)throw new Error("STALE_ORDER_MARKET_PRICE_UNAVAILABLE");
-   const difference=Math.abs(market-orderPrice)/orderPrice;
-   if(difference<0.005){results.push({symbol:o.symbol,order_id:o.orderId,status:"WITHIN_0_5_PERCENT",difference_pct:Number((difference*100).toFixed(4))});continue;}
-   const cancelled=await signed("/fapi/v1/order","DELETE",{symbol:o.symbol,orderId:String(o.orderId)},key,secret);
-   if(!cancelled.ok)throw binanceFailure("STALE_ENTRY_CANCEL_FAILED",cancelled);
-   const verify=await signed("/fapi/v1/openOrders","GET",{symbol:o.symbol},key,secret);
-   if(!verify.ok)throw binanceFailure("STALE_ENTRY_CANCEL_VERIFY_FAILED",verify);
-   const stillOpen=(Array.isArray(verify.data)?verify.data:[]).some((x:any)=>String(x.orderId)===String(o.orderId));
-   results.push({symbol:o.symbol,order_id:o.orderId,status:stillOpen?"CANCEL_VERIFY_PENDING":"CANCELLED_STALE_ENTRY",difference_pct:Number((difference*100).toFixed(4))});
-  }catch(e){results.push({symbol:o.symbol,order_id:o.orderId,status:"CANCEL_CHECK_ERROR",error:e instanceof Error?e.message:"UNKNOWN"});}
- }
- return results;
-}
 async function manageOpenTrades(db:any,key:string,secret:string){
  const {data:trades,error}=await db.from("binance_demo_auto_trades").select("id,signal_id,symbol,direction,status,qty,sl_algo_id,tp1_algo_id,tp2_algo_id,details").eq("status","OPEN").limit(100);
  if(error)throw error;
@@ -197,7 +164,6 @@ Deno.serve(async(req:Request)=>{
   if(body.action!=="process")return reply({ok:false,error:"ACTION_MUST_BE_PROCESS_OR_DRY_RUN"},400);
   if(!apiKey||!apiSecret)return reply({ok:false,error:"BINANCE_DEMO_SECRETS_MISSING"},503);
   const management=await manageOpenTrades(db,apiKey,apiSecret);
-  const staleEntryOrderAudit=await cancelStaleEntryOrders(apiKey,apiSecret);
   const liveAccount=await signed("/fapi/v2/account","GET",{},apiKey,apiSecret);
   if(!liveAccount.ok||!Array.isArray(liveAccount.data?.positions))return reply({ok:false,error:"DEMO_ACCOUNT_CHECK_FAILED"},503);
   // No global open-position cap: process every eligible, unprocessed signal.
@@ -283,6 +249,6 @@ Deno.serve(async(req:Request)=>{
     if(entryPlaced)break;
    }
   }
-  return reply({ok:true,environment:"BINANCE_FUTURES_DEMO",management,stale_entry_order_audit:staleEntryOrderAudit,processed:results.length,results,orders_placed:results.filter(x=>String(x.status).startsWith("OPEN")).length});
+  return reply({ok:true,environment:"BINANCE_FUTURES_DEMO",management,processed:results.length,results,orders_placed:results.filter(x=>String(x.status).startsWith("OPEN")).length});
  }catch(e){return reply({ok:false,error:e instanceof Error?e.message:"INTERNAL_ERROR"},500);}
 });
