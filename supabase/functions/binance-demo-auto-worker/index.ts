@@ -164,13 +164,12 @@ Deno.serve(async(req:Request)=>{
   if(body.action!=="process")return reply({ok:false,error:"ACTION_MUST_BE_PROCESS_OR_DRY_RUN"},400);
   if(!apiKey||!apiSecret)return reply({ok:false,error:"BINANCE_DEMO_SECRETS_MISSING"},503);
   const management=await manageOpenTrades(db,apiKey,apiSecret);
-  const maxOpen=Math.min(3,Math.max(1,n(cfg.max_open_positions)||3));
   const liveAccount=await signed("/fapi/v2/account","GET",{},apiKey,apiSecret);
-  if(!liveAccount.ok||!Array.isArray(liveAccount.data?.positions))return reply({ok:false,error:"DEMO_POSITION_CAP_CHECK_FAILED"},503);
-  const liveOpenCount=liveAccount.data.positions.filter((p:any)=>Math.abs(n(p.positionAmt))>0).length;
+  if(!liveAccount.ok||!Array.isArray(liveAccount.data?.positions))return reply({ok:false,error:"DEMO_ACCOUNT_CHECK_FAILED"},503);
+  // No global open-position cap: process every eligible, unprocessed signal.
+  // Per-symbol position/order checks and protected-entry verification remain enforced below.
   const results:any[]=[];
   for(const s of eligible){
-   if(liveOpenCount+results.filter((x:any)=>String(x.status).startsWith("OPEN")).length>=maxOpen)break;
    if(!/^[A-Z0-9]{3,20}USDT$/.test(s.symbol))continue;
    const {data:claim,error:claimErr}=await db.from("binance_demo_auto_trades").insert({signal_id:s.id,symbol:s.symbol,direction:s.direction,status:"PROCESSING",margin_usdt:100,leverage:5,details:{source:"math_signals",signal_created_at:s.created_at}}).select("id").single();
    if(claimErr){if(claimErr.code==="23505")continue;throw claimErr;}
