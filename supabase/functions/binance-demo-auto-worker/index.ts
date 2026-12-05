@@ -345,7 +345,6 @@ Deno.serve(async(req:Request)=>{
     const lot=info.filters.find((f:any)=>f.filterType==="LOT_SIZE"),priceFilter=info.filters.find((f:any)=>f.filterType==="PRICE_FILTER"),notional=info.filters.find((f:any)=>f.filterType==="MIN_NOTIONAL"||f.filterType==="NOTIONAL");
     const marketPrice=n(priceRes.price),entrySignal=n(s.entry),step=n(lot?.stepSize),tick=n(priceFilter?.tickSize),minQty=n(lot?.minQty),minNotional=n(notional?.notional??notional?.minNotional??0);
     if(![marketPrice,step,tick,minQty].every(x=>Number.isFinite(x)&&x>0))throw new Error("INVALID_EXCHANGE_FILTERS_OR_PRICE");
-    if(Math.abs(marketPrice-entrySignal)/entrySignal>0.005)throw new Error("MARKET_MOVED_OVER_0_5_PERCENT_FROM_SIGNAL_ENTRY");
     const qty=floorStep((100*5)/marketPrice,step),tp1Qty=floorStep(qty*0.75,step),tp2Qty=Number((qty-tp1Qty).toFixed(12));
     if(qty<minQty||qty*marketPrice<minNotional||tp1Qty<minQty||tp2Qty<minQty)throw new Error("QTY_OR_PARTIAL_TP_BELOW_EXCHANGE_MINIMUM");
     const roundPrice=(v:number)=>Number((Math.round(v/tick)*tick).toFixed(12));
@@ -360,6 +359,11 @@ Deno.serve(async(req:Request)=>{
     if(!order.ok||!order.data?.orderId)throw new Error("ENTRY_ORDER_FAILED:"+String(order.data?.msg??order.status));
     entryPlaced=true;
     const fill=n(order.data.avgPrice)||marketPrice,executed=n(order.data.executedQty)||qty;
+    if(executed<=0)throw new Error("MARKET_ENTRY_HAS_NO_EXECUTED_QTY");
+    // MARKET orders execute immediately; the 0.5% signal deviation is recorded AFTER fill.
+    // Never cancel or auto-close a filled position because of this deviation audit.
+    const entryDeviation=Math.abs(fill-entrySignal)/entrySignal;
+    const entryDeviationPct=Number((entryDeviation*100).toFixed(4));
     // Adaptive signal targets are retained, but TP2 is hard-capped at +20% gross isolated-margin ROI.
     // With the worker fixed at 5x leverage, that is a maximum 4% favourable underlying-price move.
     const maxMove=0.20/5;
@@ -386,8 +390,8 @@ Deno.serve(async(req:Request)=>{
     if(String(t2Order.data?.algoStatus??"").toUpperCase()!=="NEW")throw new Error("TP2_NOT_ACTIVE:"+String(t2Order.data?.algoStatus??"UNKNOWN"));
     algoIds.push(n(t2Order.data.algoId));
     const verified=await verifyProtection(s.symbol,algoIds,apiKey,apiSecret);
-    await db.from("binance_demo_auto_trades").update({status:"OPEN",qty:executed,fill_price:fill,entry_order_id:order.data.orderId,sl_algo_id:algoIds[0],tp1_algo_id:algoIds[1],tp2_algo_id:algoIds[2],details:{phase:"TP1_TP2_PENDING",fill_price:fill,executed_qty:executed,requested_qty:qty,tp1_qty:actualTp1Qty,tp2_qty_target:actualTp2Qty,sl,tp1,tp2,tp_roi_cap_pct:20,tp_roi_cap_basis:"GROSS_ISOLATED_MARGIN_ROI_AT_5X",tp1_close_pct:75,tp2_close_pct:25,environment:"BINANCE_FUTURES_DEMO",protection:{sl:true,tp1:true,tp2:true},protection_verified:true,protection_verified_at:new Date().toISOString(),verified_algo_ids:verified.map((a:any)=>n(a.algoId))}}).eq("id",claim.id);
-    results.push({signal_id:s.id,symbol:s.symbol,status:"OPEN_TP1_TP2_PENDING"});
+    await db.from("binance_demo_auto_trades").update({status:"OPEN",qty:executed,fill_price:fill,entry_order_id:order.data.orderId,sl_algo_id:algoIds[0],tp1_algo_id:algoIds[1],tp2_algo_id:algoIds[2],details:{phase:"TP1_TP2_PENDING",fill_price:fill,executed_qty:executed,requested_qty:qty,signal_entry:entrySignal,entry_deviation_pct:entryDeviationPct,entry_deviation_over_0_5_pct:entryDeviation>0.005,entry_deviation_audit:"POST_FILL_ONLY_NO_AUTO_CANCEL",tp1_qty:actualTp1Qty,tp2_qty_target:actualTp2Qty,sl,tp1,tp2,tp_roi_cap_pct:20,tp_roi_cap_basis:"GROSS_ISOLATED_MARGIN_ROI_AT_5X",tp1_close_pct:75,tp2_close_pct:25,environment:"BINANCE_FUTURES_DEMO",protection:{sl:true,tp1:true,tp2:true},protection_verified:true,protection_verified_at:new Date().toISOString(),verified_algo_ids:verified.map((a:any)=>n(a.algoId))}}).eq("id",claim.id);
+    results.push({signal_id:s.id,symbol:s.symbol,status:"OPEN_TP1_TP2_PENDING",entry_deviation_pct:entryDeviationPct,entry_deviation_over_0_5_pct:entryDeviation>0.005});
    }catch(e){
     let emergency:any=null;
     if(entryPlaced){
