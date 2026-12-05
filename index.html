@@ -198,12 +198,11 @@ function geminiBinanceDemoCard(b){
  const metric=(label,value,color)=>'<div class="stat"><b'+(color?' style="color:'+color+'"':'')+'>'+value+'</b><span>'+label+'</span></div>';
  const enabled=cfg.enabled===true,open=rows.filter(x=>String(x.status).toUpperCase()==='OPEN');
  const closed=Number(perf.total_closed||0);
- const errors=rows.filter(x=>!!(x.error||x.error_code||x.details?.error||x.details?.failure_stage)||['FAILED','ERROR','EMERGENCY_CLOSE_REQUIRED'].includes(String(x.status||'').toUpperCase()));
+ const errors=(Array.isArray(b.errors)&&b.errors.length?b.errors:rows.filter(x=>!!(x.error||x.error_code||x.details?.error||x.details?.failure_stage)||['FAILED','ERROR','EMERGENCY_CLOSE_REQUIRED'].includes(String(x.status||'').toUpperCase())));
  const errorRows=errors.slice(0,12).map(x=>{
   const d=x.details||{},raw=x.error_code??d.binance_code??d.code??x.error??d.error??d.failure_stage??x.status??'UNKNOWN';
-  const code=String(raw);
-  const msg=String(x.error??d.error??d.failure_stage??d.message??'Execution failed');
-  return '<div class="li" style="align-items:flex-start"><div style="min-width:0"><b style="color:#B4232A;overflow-wrap:anywhere">ERROR CODE: '+esc(code)+'</b><small>'+esc(x.symbol||'Unknown symbol')+' · '+esc(x.direction||'–')+' · '+esc(x.status||'–')+' · '+dt(x.created_at)+'</small><small style="overflow-wrap:anywhere">Message: '+esc(msg)+'</small>'+(d.binance_code!=null?'<small>Binance API code: '+esc(d.binance_code)+'</small>':'')+'</div></div>';
+  const code=String(raw),msg=String(x.error_message??x.error??d.error??d.failure_stage??d.message??'Execution failed');
+  return '<div class="li" style="align-items:flex-start"><div style="min-width:0"><b style="color:#B4232A;overflow-wrap:anywhere">ERROR CODE: '+esc(code)+'</b><small>'+esc(x.symbol||'Unknown symbol')+' · '+esc(x.direction||'–')+' · '+esc(x.status||'–')+' · '+dt(x.created_at)+'</small><small style="overflow-wrap:anywhere">Source: '+esc(x.error_source||'EGO_INTERNAL_VALIDATION')+'</small><small style="overflow-wrap:anywhere">Message: '+esc(msg)+'</small></div></div>';
  }).join('');
  const recent=rows.slice(0,8).map(x=>{
   const st=String(x.status||'').toUpperCase(),p=st==='CLOSED'&&x.details?.pnl_sync_status==='SYNCED'?x.details.net_realized_pnl:(x.unrealized_pnl??null);
@@ -662,7 +661,7 @@ setInterval(()=>{if(!S.demoView&&!S.demo&&(S.tab==='home'||S.tab==='trade'))load
 </html>
 :'
 const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai&&d.math;
- let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+banner()+proChartCard()+binanceDemoCard(d?.ai?.binance_demo||d?.math?.binance_demo);
+ let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Unified AI + Mathematics Paper Trading · Binance USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Paper accounts connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+banner()+proChartCard()+binanceDemoCard(d?.ai?.binance_demo||d?.math?.binance_demo)+geminiBinanceDemoCard(d?.ai?.gemini_binance_demo||d?.math?.gemini_binance_demo);
  if(S.loading&&!d)return h+sk();
  if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">No connected AI and Mathematics paper-account data. Sample trades are hidden from the real dashboard. Connect Supabase URL, public API key and Dashboard PIN in Settings.</p><div class="row"><button class="btn o" onclick="toggleDemo()">View separate Demo mode</button></div></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
  const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
