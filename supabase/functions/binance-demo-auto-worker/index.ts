@@ -232,6 +232,11 @@ async function cancelStaleEntryAlgos(db:any,key:string,secret:string){
   if(!check.ok||String(check.data?.algoStatus).toUpperCase()!=='NEW'||String(check.data?.clientAlgoId??'')!==client){
    audit.push({symbol,clientAlgoId:client,status:'CANCEL_SKIPPED_ORDER_CHANGED'});continue;
   }
+  const position=await signed('/fapi/v2/positionRisk','GET',{symbol},key,secret);
+  const positionRow=Array.isArray(position.data)?position.data.find((x:any)=>x.symbol===symbol):null;
+  if(!position.ok||!positionRow||Math.abs(n(positionRow.positionAmt??0))>0){
+   audit.push({symbol,clientAlgoId:client,status:'CANCEL_SKIPPED_POSITION_NOT_CONFIRMED_FLAT'});continue;
+  }
   const cancel=await signed('/fapi/v1/algoOrder','DELETE',{algoId:String(a.algoId)},key,secret);
   if(!cancel.ok){audit.push({symbol,clientAlgoId:client,status:'CANCEL_FAILED',error:String(cancel.data?.msg??cancel.status)});continue;}
   audit.push({symbol,clientAlgoId:client,status:'CANCELLED_STALE_ENTRY',deviation_pct:Number((deviation*100).toFixed(4)),mark_price:n(mark.data.markPrice),signal_entry:n(signal.entry)});
