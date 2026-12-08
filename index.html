@@ -268,11 +268,11 @@ async function runEmaPreview(){
  const symbol=($('#emaSymbol')?.value||'BTCUSDT').trim().toUpperCase(),interval=$('#emaInterval')?.value||'15m';
  if(!/^[A-Z0-9]{3,25}USDT$/.test(symbol)){status.textContent='Enter a valid symbol such as BTCUSDT.';return}
  if(typeof window.EgoEmaPullback?.analyze!=='function'){status.textContent='EMA engine file did not load. Refresh and try again.';return}
- btn.disabled=true;status.textContent='Loading Binance closed candles and checking six conditions…';out.innerHTML='';
+ btn.disabled=true;status.textContent='Loading Binance closed candles and checking nine conditions…';out.innerHTML='';
  try{
   const r=await window.EgoEmaPullback.analyze(symbol,interval),s=r.setup,d=r.diagnostics||{};
   status.textContent=r.engine+' v'+r.version+' · '+r.symbol+' · '+r.interval+' · '+r.decision;
-  const keys=['crossover','slope','separation','pullback','rejection','breakout'];
+  const keys=['trend','volatility','crossover','slope','separation','pullback','rejection','breakout','volume'];
   const sides=[['LONG',d.long],['SHORT',d.short]];
   const mark=v=>v===true?'<span style="color:#0B7A47">PASS</span>':v===false?'<span style="color:#B4232A">FAIL</span>':'<span style="color:var(--mute)">NOT CHECKED</span>';
   const diagnosticRows=keys.map(k=>'<div class="li"><span>'+k+'</span><b style="display:flex;gap:18px"><span>LONG '+mark(d.long?.checks?.[k])+'</span><span>SHORT '+mark(d.short?.checks?.[k])+'</span></b></div>').join('');
