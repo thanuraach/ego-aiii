@@ -367,7 +367,7 @@ function render(){
 function go(k){S.tab=k;render();window.scrollTo(0,0);if(k==='news'&&!S.newsLoading)loadNews()}
 function toggleDemo(){S.demoView=!S.demoView;if(S.demoView){S.data=DEMO}else if(S.demo){S.data=null}else{S.loading=true;load()}render()}
 async function fetchAccount(id){
- const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id})});
+ const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({interval:'15m',account_id:id}),signal:AbortSignal.timeout(30000)});
  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||j.message||('HTTP '+r.status));return j
 }
 async function testMathDryRun(){
@@ -407,10 +407,13 @@ async function testMathDryRun(){
  }catch(e){if(status)status.textContent='Test failed: '+String(e.message||e)}
  finally{if(btn)btn.disabled=false}
 }
+let LOAD_IN_FLIGHT=false;
 async function load(){
+ if(LOAD_IN_FLIGHT)return;
+ LOAD_IN_FLIGHT=true;
  const c=S.cfg;
- if(S.demoView){S.data=DEMO;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
-  if(!c.url||!c.anon||!c.pin){S.data=null;S.overview=null;S.demo=true;S.err=null;S.loading=false;render();return}
+ if(S.demoView){S.data=DEMO;S.overview=null;S.demo=true;S.err=null;S.loading=false;LOAD_IN_FLIGHT=false;render();return}
+ if(!c.url||!c.anon||!c.pin){S.data=null;S.overview=null;S.demo=true;S.err=null;S.loading=false;LOAD_IN_FLIGHT=false;render();return}
  S.demo=false;
  try{
   const [ai,math]=await Promise.all([fetchAccount(2),fetchAccount(3)]);
@@ -418,7 +421,12 @@ async function load(){
   S.data=S.accountId===2?ai:S.accountId===3?math:await fetchAccount(S.accountId);
   S.err=null;
  }catch(e){S.err=String(e.message||e);S.overview=null}
- S.loading=false;render();if(S.tab==='trade'&&S.accountId===2&&!S.demoView)loadGeminiManualStatus()
+ finally{
+  LOAD_IN_FLIGHT=false;
+  S.loading=false;
+  render();
+  if(S.tab==='trade'&&S.accountId===2&&!S.demoView)loadGeminiManualStatus();
+ }
 }
 function saveCfg(test){
  const remember=$('#rememberPin')?.checked===true;
@@ -689,7 +697,7 @@ loadCG();setInterval(loadCG,36e5);
 setInterval(updLive,2000);
 setInterval(()=>{if(S.tab==='news'&&!S.newsLoading)loadNews()},15*60*1000);
 render();load();startLive();
-setInterval(()=>{if(!S.demoView&&!S.demo&&(S.tab==='home'||S.tab==='trade'))load()},60000);
+setInterval(()=>{if(!LOAD_IN_FLIGHT&&!S.demoView&&!S.demo&&(S.tab==='home'||S.tab==='trade'))load()},60000);
 </script>
 </body>
 </html>
