@@ -1,0 +1,33 @@
+/* Ego AIII - 3D professional skin. Visual only: no layout logic, data or behaviour is changed. */
+:root{--sh1:0 1px 0 rgba(255,255,255,.95) inset,0 2px 4px rgba(16,60,120,.07),0 18px 36px -18px rgba(16,60,120,.38)}
+body{background:radial-gradient(900px 500px at 8% -8%,#d9e8fb 0,transparent 60%),radial-gradient(700px 420px at 100% 0,#d5f3ea 0,transparent 55%),linear-gradient(180deg,#f3f7fd,#e9f0f9) fixed}
+header{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(246,250,255,.78));box-shadow:0 10px 30px -14px rgba(16,60,120,.35)}
+.name{background:linear-gradient(90deg,#104b91,#1677d2 55%,#0fae83);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 2px rgba(16,75,145,.18))}
+.mark{filter:drop-shadow(0 4px 6px rgba(22,119,210,.4))}
+.arch,.sai-baba{box-shadow:0 0 0 3px #fff,0 10px 22px -6px rgba(16,60,120,.5),0 2px 0 rgba(255,255,255,.8) inset}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#f4faff,#e6f7f0);border:1px solid rgba(255,255,255,.9);box-shadow:var(--sh1),0 30px 60px -30px rgba(22,119,210,.45)}
+.hero::after{content:"";position:absolute;right:-50px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9),rgba(22,119,210,.22) 45%,transparent 70%);pointer-events:none}
+.hero h1{background:linear-gradient(90deg,#14243d,#104b91);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(240,247,255,.82));border:1px solid rgba(255,255,255,.9);box-shadow:var(--sh1);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+@media(hover:hover){.card:hover{transform:perspective(1000px) translateY(-4px) rotateX(1.2deg);box-shadow:0 1px 0 #fff inset,0 4px 8px rgba(16,60,120,.08),0 30px 50px -20px rgba(16,60,120,.45)}}
+.card h2{letter-spacing:-.01em}
+.card h2::before{content:"";display:inline-block;width:6px;height:16px;margin-right:9px;vertical-align:-2px;border-radius:3px;background:linear-gradient(180deg,#1677d2,#0fae83);box-shadow:0 3px 6px rgba(22,119,210,.4)}
+.stat{background:linear-gradient(160deg,#fff,#eef5fc);border:1px solid #e3edf7;border-bottom:3px solid #cfe0f1;box-shadow:0 8px 14px -10px rgba(16,60,120,.45),0 1px 0 #fff inset;transition:transform .25s}
+@media(hover:hover){.stat:hover{transform:translateY(-3px)}}
+.chip{background:linear-gradient(180deg,#fff,#f1f6fc);box-shadow:0 1px 0 #fff inset,0 4px 8px -4px rgba(16,60,120,.3)}
+.pill{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 3px 6px -3px rgba(16,60,120,.35)}
+.li{transition:background .2s}
+@media(hover:hover){.li:hover{background:linear-gradient(90deg,rgba(22,119,210,.05),transparent)}}
+.btn{border-bottom:3px solid rgba(8,50,100,.35);box-shadow:0 10px 18px -8px rgba(22,119,210,.6),0 1px 0 rgba(255,255,255,.35) inset;transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translateY(2px);border-bottom-width:1px;box-shadow:0 4px 8px -4px rgba(22,119,210,.6)}
+.btn.o{border:1px solid var(--line);border-bottom:3px solid #cddcec;box-shadow:0 6px 12px -8px rgba(16,60,120,.4)}
+.q button{background:linear-gradient(180deg,#fff,#eef4fb);box-shadow:0 3px 0 #d6e3f1,0 6px 10px -6px rgba(16,60,120,.35)}
+.q button.a{background:linear-gradient(135deg,#1677d2,#168fc2);box-shadow:0 3px 0 #0e4f8f,0 8px 14px -6px rgba(22,119,210,.6)}
+input[type=text],input[type=password],input[type=url],select{box-shadow:0 2px 5px rgba(16,60,120,.08) inset,0 1px 0 #fff}
+.sheet>div{box-shadow:0 -20px 60px -10px rgba(16,32,63,.45);background:linear-gradient(180deg,#fff,#f3f8fd)}
+.kv div,.manual-result{box-shadow:0 1px 0 #fff inset,0 6px 12px -10px rgba(16,60,120,.4)}
+canvas#pcCanvas{border-radius:14px;background:linear-gradient(180deg,#fbfdff,#f1f7fd);box-shadow:0 2px 6px rgba(16,60,120,.08) inset}
+@media(max-width:899px){nav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border:1px solid rgba(255,255,255,.9);border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(240,247,255,.85));box-shadow:0 20px 40px -12px rgba(16,60,120,.5),0 1px 0 #fff inset}
+nav button.a{background:linear-gradient(180deg,#fff,#e6f1fc);box-shadow:0 3px 0 #cfe0f1,0 8px 14px -8px rgba(22,119,210,.6)}}
+@media(min-width:900px){nav{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(240,247,255,.85));box-shadow:14px 0 40px -24px rgba(16,60,120,.35)}}
+@media(prefers-reduced-motion:reduce){.card:hover,.stat:hover{transform:none}}
