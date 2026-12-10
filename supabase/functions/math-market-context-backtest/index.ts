@@ -1,6 +1,6 @@
-// math-market-context-backtest · READ-ONLY. Replays the BTC-trend + funding filter on past closed
-// Mathematics paper trades (account 3) to show what it WOULD have done. SELECT on paper_trades only;
-// no writes, no signals, no orders, no existing function is touched or called.
+// math-market-context-backtest · READ-ONLY. Replays the BTC-trend + funding filter on past CLOSED
+// Binance Futures DEMO trades (binance_demo_auto_trades, net P&L synced from Binance) to show what it
+// WOULD have done. SELECT only; no writes, no signals, no orders, no existing function is touched.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CORS = {
@@ -68,19 +68,20 @@ Deno.serve(async (request) => {
     const supplied = request.headers.get("x-dashboard-pin") ?? String(body.pin ?? "");
     if (expected.length < 8 || !same(expected, supplied)) return json({ ok: false, error: "unauthorized" }, 401);
 
-    const limit = Math.min(150, Math.max(10, Number(body.limit) || 100));
+    const limit = Math.min(300, Math.max(20, Number(body.limit) || 200));
     const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) throw new Error("Supabase server credentials missing");
     const db = createClient(url, key);
-    const { data, error } = await db.from("paper_trades")
-      .select("id,symbol,direction,opened_at,pnl")
-      .eq("account_id", 3).not("closed_at", "is", null).not("pnl", "is", null)
-      .order("closed_at", { ascending: false }).limit(limit);
+    const { data, error } = await db.from("binance_demo_auto_trades")
+      .select("id,symbol,direction,created_at,status,details")
+      .eq("status", "CLOSED")
+      .order("created_at", { ascending: false }).limit(800);
     if (error) throw new Error(error.message);
-    const trades = (data ?? [])
-      .map((x: any) => ({ id: x.id, symbol: String(x.symbol), direction: String(x.direction).toUpperCase(), t: Date.parse(x.opened_at), pnl: Number(x.pnl) }))
-      .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.pnl) && (x.direction === "LONG" || x.direction === "SHORT"));
-    if (trades.length < 5) return json({ ok: true, note: "Not enough closed trades to test.", trades: trades.length });
+    const all = (data ?? [])
+      .map((x: any) => ({ id: x.id, symbol: String(x.symbol), direction: String(x.direction).toUpperCase(), t: Date.parse(x.created_at), synced: x.details?.pnl_sync_status === "SYNCED", pnl: Number(x.details?.net_realized_pnl) }))
+      .filter((x) => x.synced && Number.isFinite(x.t) && Number.isFinite(x.pnl) && (x.direction === "LONG" || x.direction === "SHORT"));
+    const trades = all.slice(0, limit);
+    if (trades.length < 20) return json({ ok: true, note: "Not enough synced closed Demo trades to test.", trades: trades.length });
 
     const tMin = Math.min(...trades.map((x) => x.t)), tMax = Math.max(...trades.map((x) => x.t));
     const [r1, r4] = await Promise.all([
@@ -92,8 +93,8 @@ Deno.serve(async (request) => {
 
     const symbols = [...new Set(trades.map((x) => x.symbol))];
     const funding = new Map<string, Array<{ t: number; r: number }>>();
-    for (let i = 0; i < symbols.length; i += 8) {
-      await Promise.all(symbols.slice(i, i + 8).map(async (s) => {
+    for (let i = 0; i < symbols.length; i += 10) {
+      await Promise.all(symbols.slice(i, i + 10).map(async (s) => {
         const rows = await getJson(`/fapi/v1/fundingRate?symbol=${s}&startTime=${tMin - 9 * H}&endTime=${tMax}&limit=1000`);
         if (Array.isArray(rows)) funding.set(s, rows.map((x: any) => ({ t: Number(x.fundingTime), r: Number(x.fundingRate) })).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.r)).sort((a, b) => a.t - b.t));
       }));
@@ -125,15 +126,16 @@ Deno.serve(async (request) => {
     const missing = rows.filter((x) => x.btc_1h === null || x.btc_4h === null || x.funding_pct === null).length;
 
     return json({
-      ok: true, read_only: true, trades_tested: rows.length, trades_with_missing_data: missing,
+      ok: true, read_only: true, source: "binance_demo_auto_trades (CLOSED, P&L SYNCED)",
+      trades_tested: rows.length, trades_with_missing_data: missing,
       baseline_all_trades: stat(rows),
       by_verdict: byVerdict, by_flag: byFlag,
       if_only_ALLOW_traded: stat(kept),
       if_BLOCK_removed: stat(keptNoBlock),
       caveats: [
-        "Small sample: results are a hint, not proof.",
+        "A hint, not proof: results depend on this period's market.",
         "Funding uses the last settled 8h rate at entry time; BTC trend uses only candles closed before entry.",
-        "pnl is the paper_trades.pnl value as stored.",
+        "P&L is Binance net realized P&L (after fees); entry time is the trade record creation time.",
         "Removing a trade would also change which later trades could open; this ignores that.",
       ],
       sample_rows: rows.slice(0, 15),
