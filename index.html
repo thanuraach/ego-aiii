@@ -124,7 +124,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // A user may opt in to remembering the dashboard PIN on this device.
 
-const S={lang:'en',tab:'home',accountId:2,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,demoHistoryLimit:30,demoTradeHistoryVisible:false,demoErrorHistoryVisible:false,geminiTradeHistoryVisible:false,geminiErrorHistoryVisible:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null,geminiManualStatus:null,geminiManualResult:ls('geminiManualResult',null)};
+const S={lang:'en',tab:'home',accountId:2,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,demoHistoryLimit:30,demoTradeHistoryVisible:false,demoErrorHistoryVisible:false,geminiTradeHistoryVisible:false,geminiErrorHistoryVisible:false,homeDemoExpanded:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null,geminiManualStatus:null,geminiManualResult:ls('geminiManualResult',null)};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((binanceNowMs()-new Date(i).getTime())/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -157,7 +157,7 @@ function setAccount(value){
  if(![2,3].includes(id))return;
  S.accountId=id;S.data=null;S.err=null;S.loading=true;load();
 }
-function binanceDemoCard(b){
+function binanceDemoCard(b,compact=false){
  if(!b)return '';
  const cfg=b.config||{},rows=Array.isArray(b.trades)?b.trades:[];
  const perf=b.performance||{};
@@ -181,6 +181,7 @@ function binanceDemoCard(b){
  const errorCount=Number(perf.execution_errors??errors.length);
  const profitPct=Number(perf.win_rate_pct??(syncedCount?wins/syncedCount*100:0));
  const lossPct=Number(perf.loss_rate_pct??(syncedCount?losses/syncedCount*100:0));
+ if(compact&&!S.homeDemoExpanded){return '<section class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">Binance Futures Demo Auto Trading</h2><small>Auto '+(enabled?'ON':'OFF')+' · '+openCount+' open positions</small></div><button class="btn o" onclick="toggleHomeDemoDetails()">Show performance details</button></div><div class="stats" style="margin-top:12px">'+metric('Margin / trade',money(cfg.margin_usdt))+metric('Leverage',esc(cfg.leverage==null?'–':String(cfg.leverage)+'x'))+metric('Net realized P&L',money(net),net>=0?'#087A60':'#B8322A')+'</div></section>';}
  const metric=(label,value,color)=>'<div class="stat"><b'+(color?' style="color:'+color+'"':'')+'>'+value+'</b><span>'+label+'</span></div>';
  const tradeRows=rows.filter(x=>['OPEN','CLOSED'].includes(String(x.status||'').toUpperCase()));
  const historyLimit=Math.max(30,Number(S.demoHistoryLimit||30));
@@ -198,6 +199,7 @@ function binanceDemoCard(b){
  return '<section class="card"><h2>Binance Futures Demo Auto Trading</h2><div class="row"><span class="chip"><i class="dot '+(enabled?'on':'')+'"></i>Auto '+(enabled?'ON':'OFF')+'</span><span class="chip">'+esc(b.environment||cfg.environment||'BINANCE_FUTURES_DEMO')+'</span><span class="chip">Live Binance Demo data</span></div><div class="stats">'+metric('Margin / trade',money(cfg.margin_usdt))+metric('Leverage',esc(cfg.leverage==null?'–':String(cfg.leverage)+'x'))+metric('Open positions',String(openCount))+'</div><div class="li"><span>Margin type</span><b>'+esc(cfg.margin_type||'–')+'</b></div><div class="li"><span>TP1 / TP2 split</span><b>'+esc(cfg.tp1_close_pct==null?'–':String(cfg.tp1_close_pct)+'%')+' / '+esc(cfg.tp2_close_pct==null?'–':String(cfg.tp2_close_pct)+'%')+'</b></div><h3>Overall Demo Performance · Binance Realized P&L</h3><div class="stats">'+metric('All trade records',String(Number(perf.total_records??rows.length)))+metric('Total closed trades',String(totalClosed))+metric('P&L synced',String(syncedCount))+metric('Profit trades',String(wins),'#087A60')+metric('Loss trades',String(losses),'#B8324A')+metric('Profit trade %',profitPct.toFixed(1)+'%','#087A60')+metric('Loss trade %',lossPct.toFixed(1)+'%','#B8324A')+metric('Break-even',String(flat))+metric('P&L pending',String(pending))+'</div><div class="li"><span>Total profit · net of fees</span><b style="color:#087A60">'+money(profit)+'</b></div><div class="li"><span>Total loss · net of fees</span><b style="color:#B8324A">'+money(-loss)+'</b></div><div class="li"><span>Gross realized P&L (before recorded commission)</span><b>'+money(perf.gross_realized_pnl)+'</b></div><div class="li"><span>Recorded Binance commission</span><b>'+money(perf.commission_usdt)+'</b></div><div class="li"><span>Net realized P&L</span><b style="color:'+(net>=0?'#087A60':'#B8324A')+'">'+money(net)+'</b></div><div class="li"><span>Execution errors · all records</span><b>'+errorCount+'</b></div>'+tradeHistorySection+'<p class="warn">Trade History shows only Binance-confirmed OPEN and CLOSED trades. FAILED, SKIPPED and other execution-error records are shown separately. All original database records are preserved; nothing was deleted. Lifetime P&L uses the complete Binance Demo history. Gross realized P&L, recorded commission and net realized P&L are shown separately. Profit / Loss percentages include only CLOSED trades with Binance Demo P&L successfully synced.</p><p class="warn">Read-only performance display. Existing Demo auto worker manages orders; this card does not place or change orders.</p></section>';
 }
 
+function toggleHomeDemoDetails(){S.homeDemoExpanded=!S.homeDemoExpanded;render()}
 function showMoreDemoTrades(){S.demoHistoryLimit=Math.min(100000,Number(S.demoHistoryLimit||30)+50);render()}
 function toggleDemoTradeHistory(){S.demoTradeHistoryVisible=!S.demoTradeHistoryVisible;render()}
 function toggleDemoErrorHistory(){S.demoErrorHistoryVisible=!S.demoErrorHistoryVisible;render()}
@@ -345,7 +347,7 @@ async function loadNews(){
 
 function vHome(){
 const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai;
- let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Binance Futures Demo Trading · USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Binance Demo data connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+binanceDemoCard(d?.ai?.binance_demo||d?.math?.binance_demo)+banner()+proChartCard()+binanceProtectionAuditCard(d?.ai?.binance_demo?.protection_audit||d?.math?.binance_demo?.protection_audit)+geminiBinanceDemoCard(d?.ai?.gemini_binance_demo||d?.math?.gemini_binance_demo);
+ let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Binance Futures Demo Trading · USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Binance Demo data connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+binanceDemoCard(d?.ai?.binance_demo||d?.math?.binance_demo,true)+banner()+proChartCard()+binanceProtectionAuditCard(d?.ai?.binance_demo?.protection_audit||d?.math?.binance_demo?.protection_audit)+geminiBinanceDemoCard(d?.ai?.gemini_binance_demo||d?.math?.gemini_binance_demo);
  if(S.loading&&!d)return h+sk();
  if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">No connected AI and Mathematics paper-account data. Sample trades are hidden from the real dashboard. Connect Supabase URL, public API key and Dashboard PIN in Settings.</p><div class="row"><button class="btn o" onclick="toggleDemo()">View separate Demo mode</button></div></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
  const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
