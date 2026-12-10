@@ -84,6 +84,20 @@ nav button{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:12px 14p
 header{position:fixed;left:210px;right:0;top:0}main{padding-top:104px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+
+/* Compact Binance Demo profit/loss indicators inside the Welcome hero */
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hero-main{min-width:0;flex:1 1 420px}
+.hero-performance{display:grid;grid-template-columns:repeat(2,minmax(105px,1fr));gap:8px;flex:0 1 270px;min-width:220px;padding:9px;border:1px solid rgba(170,215,245,.2);border-radius:16px;background:rgba(4,20,34,.32);box-shadow:inset 0 1px rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.16)}
+.hero-perf-item{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.055)}
+.hero-perf-item span{font-size:11px;color:#C2D9EE}.hero-perf-item b{font-size:22px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}
+.hero-perf-item.win b{color:#5BE2B8}.hero-perf-item.loss b{color:#FF91A2}
+.hero-perf-item i{height:4px;display:block;overflow:hidden;border-radius:9px;background:rgba(255,255,255,.13)}
+.hero-perf-item.win i em{display:block;height:100%;background:linear-gradient(90deg,#16B98B,#69E7C3);border-radius:9px}
+.hero-perf-item.loss i em{display:block;height:100%;background:linear-gradient(90deg,#F05D79,#FF9EAC);border-radius:9px}
+.hero-performance>small{grid-column:1/-1;color:#B7CDE2;font-size:10px;padding:0 3px}
+@media(max-width:620px){.hero{align-items:stretch;gap:10px}.hero-main{flex-basis:100%}.hero-performance{flex:1 1 100%;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}.hero-perf-item b{font-size:20px}}
+
 /* EGO AIII premium visual refresh — presentation only; trading logic/data unchanged */
 :root{--ink:#EAF2FF;--mute:#9FB1CA;--line:rgba(153,190,230,.18);--soft:#13243B;--blue:#48A7FF;--blue2:#8CCBFF;--green:#35D6AE;--coral:#FF7187;--amber:#F4C36A;--r:22px}
 html,body{background:#071321;color:var(--ink)}
@@ -389,7 +403,16 @@ async function loadNews(){
 
 function vHome(){
 const d=S.overview,live=!S.demo&&!S.err&&d&&d.ai;
- let h='<section class="hero"><h1>'+t('hello')+'</h1><p>Binance Futures Demo Trading · USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Binance Demo data connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></section>'+binanceDemoCard(d?.ai?.binance_demo||d?.math?.binance_demo)+banner()+proChartCard()+binanceProtectionAuditCard(d?.ai?.binance_demo?.protection_audit||d?.math?.binance_demo?.protection_audit)+geminiBinanceDemoCard(d?.ai?.gemini_binance_demo||d?.math?.gemini_binance_demo);
+ const demo=d?.ai?.binance_demo||d?.math?.binance_demo||null;
+ const demoRows=Array.isArray(demo?.trades)?demo.trades:[];
+ const demoClosed=demoRows.filter(x=>String(x.status||'').toUpperCase()==='CLOSED'&&x.details?.pnl_sync_status==='SYNCED'&&Number.isFinite(Number(x.details?.net_realized_pnl)));
+ const demoWins=Number(demo?.performance?.profit_trades??demoClosed.filter(x=>Number(x.details.net_realized_pnl)>0).length);
+ const demoLosses=Number(demo?.performance?.loss_trades??demoClosed.filter(x=>Number(x.details.net_realized_pnl)<0).length);
+ const demoCount=Number(demo?.performance?.pnl_synced??demoClosed.length);
+ const demoWinPct=Number(demo?.performance?.win_rate_pct??(demoCount?demoWins/demoCount*100:0));
+ const demoLossPct=Number(demo?.performance?.loss_rate_pct??(demoCount?demoLosses/demoCount*100:0));
+ const demoPerfHtml='<div class="hero-performance"><div class="hero-perf-item win"><span>Profit / Win</span><b>'+(demoCount?demoWinPct.toFixed(1)+'%':'–')+'</b><i><em style="width:'+Math.max(0,Math.min(100,demoWinPct))+'%"></em></i></div><div class="hero-perf-item loss"><span>Loss</span><b>'+(demoCount?demoLossPct.toFixed(1)+'%':'–')+'</b><i><em style="width:'+Math.max(0,Math.min(100,demoLossPct))+'%"></em></i></div><small>Based on '+demoCount+' Binance Demo trades with synced net P&L</small></div>';
+ let h='<section class="hero"><div class="hero-main"><h1>'+t('hello')+'</h1><p>Binance Futures Demo Trading · USDT-M Futures</p><div class="row"><span class="chip"><i class="dot '+(live?'on':'')+'"></i>'+(live?'Binance Demo data connected':'Waiting for account data')+'</span><span class="chip" id="clk"></span><span class="chip" id="clock-sync">Binance time sync pending</span><span class="chip">Asia/Colombo (SLT)</span><span class="chip">Paper only</span></div></div>'+demoPerfHtml+'</section>'+binanceDemoCard(demo)+banner()+proChartCard()+binanceProtectionAuditCard(d?.ai?.binance_demo?.protection_audit||d?.math?.binance_demo?.protection_audit)+geminiBinanceDemoCard(d?.ai?.gemini_binance_demo||d?.math?.gemini_binance_demo);
  if(S.loading&&!d)return h+sk();
  if(!d||!d.ai||!d.math)return h+'<div class="card"><h2>Unified Paper Trading</h2><p class="warn">No connected AI and Mathematics paper-account data. Sample trades are hidden from the real dashboard. Connect Supabase URL, public API key and Dashboard PIN in Settings.</p><div class="row"><button class="btn o" onclick="toggleDemo()">View separate Demo mode</button></div></div><div class="card"><h2>Binance USDT-M — Top 100 live prices</h2><div id="homecoins"></div></div>';
  const A=d.ai.paper||{},M=d.math.paper||{},ao=A.open_trades||[],mo=M.open_trades||[],ac=A.closed_trades||[],mc=M.closed_trades||[];
