@@ -180,7 +180,7 @@ function sv(k,v){try{localStorage.setItem('ego_'+k,JSON.stringify(v))}catch(e){}
 const savedCfg=ls('cfg',{});
 // A user may opt in to remembering the dashboard PIN on this device.
 
-const S={lang:'en',tab:'home',accountId:2,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,demoHistoryLimit:30,demoTradeHistoryVisible:false,demoErrorHistoryVisible:false,geminiTradeHistoryVisible:false,geminiErrorHistoryVisible:false,homeDemoExpanded:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null,geminiManualStatus:null,geminiManualResult:ls('geminiManualResult',null)};
+const S={lang:'en',tab:'home',accountId:2,cfg:savedCfg,data:null,overview:null,err:null,loading:true,demo:false,demoView:false,demoHistoryLimit:100,demoHistoryLoading:false,demoTradeHistoryVisible:false,demoErrorHistoryVisible:false,geminiTradeHistoryVisible:false,geminiErrorHistoryVisible:false,homeDemoExpanded:false,chat:ls('chat',[]),typing:false,msg:'',news:null,newsLoading:false,newsErr:null,newsFetchedAt:null,geminiManualStatus:null,geminiManualResult:ls('geminiManualResult',null)};
 const t=k=>(T[S.lang][k]!=null?T[S.lang][k]:T.en[k]||k);
 const fp=n=>{if(n==null||n==='')return'–';n=Number(n);return n>=100?n.toFixed(2):n>=1?n.toFixed(4):n.toPrecision(4)};
 const ago=i=>{if(!i)return'–';const m=Math.round((binanceNowMs()-new Date(i).getTime())/60000);return m<1?'<1 min':m<90?m+' min':Math.round(m/60)+' h'};
@@ -257,7 +257,19 @@ function binanceDemoCard(b,compact=false){
 }
 
 function toggleHomeDemoDetails(){S.homeDemoExpanded=!S.homeDemoExpanded;render()}
-function showMoreDemoTrades(){S.demoHistoryLimit=Math.min(100000,Number(S.demoHistoryLimit||30)+50);render()}
+async function showMoreDemoTrades(){
+ const b=S.data?.binance_demo;if(!b||S.demoHistoryLoading)return;
+ const current=(b.trades||[]).filter(x=>['OPEN','CLOSED'].includes(String(x.status||'').toUpperCase())).length;
+ S.demoHistoryLoading=true;render();
+ try{
+  const c=S.cfg,r=await fetch(base()+'/functions/v1/dashboard-data',{method:'POST',headers:{'Content-Type':'application/json',apikey:c.anon,Authorization:'Bearer '+c.anon,'x-dashboard-pin':c.pin},body:JSON.stringify({account_id:2,demo_history_page:true,ledger:'binance',offset:current,limit:50}),signal:AbortSignal.timeout(30000)});
+  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
+  const seen=new Set((b.trades||[]).map(x=>String(x.id)));
+  b.trades=[...(b.trades||[]),...(j.rows||[]).filter(x=>!seen.has(String(x.id)))];
+  S.demoHistoryLimit=Math.min(100000,current+(j.rows||[]).length);
+ }catch(e){S.err='Could not load older Demo history: '+String(e.message||e)}
+ finally{S.demoHistoryLoading=false;render()}
+}
 function toggleDemoTradeHistory(){S.demoTradeHistoryVisible=!S.demoTradeHistoryVisible;render()}
 function toggleDemoErrorHistory(){S.demoErrorHistoryVisible=!S.demoErrorHistoryVisible;render()}
 function toggleGeminiTradeHistory(){S.geminiTradeHistoryVisible=!S.geminiTradeHistoryVisible;render()}
