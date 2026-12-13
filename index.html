@@ -218,6 +218,12 @@ function binanceDemoCard(b,compact=false){
  const cfg=b.config||{},rows=Array.isArray(b.trades)?b.trades:[];
  const perf=b.performance||{};
  const open=rows.filter(x=>String(x.status||'').toUpperCase()==='OPEN');
+ // Count exchange-filled positions even while protection reconciliation is still pending.
+ const activePositionRows=rows.filter(x=>{
+  const status=String(x.status||'').toUpperCase();
+  const filled=Number(x.entry_filled_qty??x.qty??0);
+  return status==='OPEN'||(['ENTRY_FILLED_PENDING_PROTECTION','PARTIALLY_FILLED','PENDING_LIMIT'].includes(status)&&filled>0);
+ });
  const closed=rows.filter(x=>String(x.status||'').toUpperCase()==='CLOSED');
  const errors=Array.isArray(b.errors)?b.errors:rows.filter(x=>x.error||x.error_code||x.details?.error||x.details?.failure_stage||['ERROR','FAILED','SKIPPED','EMERGENCY_CLOSE_REQUIRED'].includes(String(x.status||'').toUpperCase()));
  const money=v=>v==null?'–':(Number(v)<0?'-$':'$')+Math.abs(Number(v)).toFixed(2);
@@ -233,7 +239,7 @@ function binanceDemoCard(b,compact=false){
  const net=Number(perf.net_realized_pnl??(profit-loss));
  const totalClosed=Number(perf.total_closed??closed.length);
  const syncedCount=Number(perf.pnl_synced??synced.length);
- const openCount=Number(perf.open_positions??open.length);
+ const openCount=Math.max(Number(perf.open_positions||0),activePositionRows.length);
  const errorCount=Number(perf.execution_errors??errors.length);
  const profitPct=Number(perf.win_rate_pct??(syncedCount?wins/syncedCount*100:0));
  const lossPct=Number(perf.loss_rate_pct??(syncedCount?losses/syncedCount*100:0));
